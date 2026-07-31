@@ -1,0 +1,7 @@
+node_modules
+.agents/
+.next
+dist
+.env*
+!.env.example
+coverage

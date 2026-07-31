@@ -1,0 +1,1 @@
+{"name":"@orbital/graph-data","private":true,"type":"module","exports":"./src/index.ts","scripts":{"lint":"echo 'Graph data lint pending'","typecheck":"tsc --noEmit","test":"echo 'Graph data tests are fixture-validated by API tests'"},"dependencies":{"@orbital/domain":"workspace:*"},"devDependencies":{"typescript":"^5.7.0"}}

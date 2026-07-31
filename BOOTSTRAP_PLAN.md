@@ -1,0 +1,182 @@
+# Orbital Twin Bootstrap Plan
+
+This is the living checklist for the first usable vertical slice. Update the
+status, validation log, and decisions in this file as implementation proceeds.
+It is intended to be the project handoff document for the bootstrap work, so
+the current state should be understandable without referring back to chat.
+
+## Goal
+
+Prove this path with a deliberately small ECLSS graph:
+
+```text
+3D station hotspot → frontend route → GraphQL API → Neo4j → React Flow → evidence panel
+```
+
+The initial graph should contain 5–10 ECLSS nodes. Expand to the full 25–50
+node MVP only after this path works end to end.
+
+## Status legend
+
+- `[ ]` Not started
+- `[-]` In progress or partial
+- `[x]` Complete and verified
+
+## Work checklist
+
+### 1. Monorepo and local development
+
+- `[x]` Initialize Git on `main`.
+- `[x]` Create the pnpm workspace layout.
+- `[x]` Add `apps/web` with React, Vite, TypeScript, and Tailwind.
+- `[x]` Add `apps/api` with Node.js, TypeScript, and GraphQL Yoga.
+- `[x]` Add `packages/domain` for shared types and schemas.
+- `[x]` Add `packages/graph-data` for seed data.
+- `[x]` Add root `dev`, `lint`, `format`, `typecheck`, and `test` scripts.
+- `[x]` Add Docker Compose for Neo4j Community Edition.
+- `[ ]` Install pnpm and run `pnpm install`.
+- `[ ]` Run the root lint, format, typecheck, and test commands successfully.
+
+### 2. Shared domain contract
+
+- `[x]` Define the initial `GraphNode` and evidence-level schema.
+- `[x]` Define schemas/types for `System`, `Subsystem`, `Component`, and `Resource`.
+- `[x]` Define schemas/types for `Requirement`, `TelemetryChannel`, `FailureScenario`, and `EvidenceRecord`.
+- `[x]` Define graph edge/relationship types, including relationship labels and source references.
+- `[x]` Export inferred TypeScript types from every Zod schema.
+- `[-]` Add schema tests for valid data, invalid data, defaults, and evidence metadata (tests are checked in; dependency execution is pending).
+
+### 3. Neo4j client and small ECLSS graph
+
+- `[x]` Add a Neo4j driver dependency and environment-based connection settings.
+- `[x]` Implement a reusable Neo4j client module.
+- `[x]` Add health-check and graceful shutdown handling.
+- `[x]` Use parameterized queries and prohibit raw user-generated Cypher.
+- `[x]` Add seed commands for a 5–10 node ECLSS graph.
+- `[x]` Include relationships and evidence metadata on every seeded node/edge.
+- `[x]` Add a repeatable reset/reseed workflow for local development.
+- `[x]` Verify the graph through Neo4j Browser and an automated health/seed check.
+
+### 4. GraphQL read API
+
+- `[x]` Keep the API health query as a smoke-test endpoint.
+- `[x]` Add a subsystem-details query.
+- `[x]` Add a component-neighborhood query with a bounded traversal depth.
+- `[x]` Validate GraphQL inputs using the shared domain contract.
+- `[x]` Map Neo4j records to stable GraphQL response shapes.
+- `[-]` Add API tests for happy paths, missing IDs, invalid depth, and database errors (fixture tests cover happy/missing/invalid; live database error coverage is pending).
+
+### 5. React Flow explorer and evidence panel
+
+- `[x]` Add React Flow and the graph-view route.
+- `[x]` Render API nodes and edges with relationship labels.
+- `[x]` Support node selection and selected-node state.
+- `[x]` Add an evidence side panel for the selected entity.
+- `[x]` Add loading, empty, and error states.
+- `[x]` Add a small fixture/API-backed integration path for the 8-node graph.
+
+### 6. End-to-end vertical slice
+
+- `[ ]` Load the ISS glTF model in the web app (deferred: no approved/distributable asset is present).
+- `[x]` Add one manually positioned ECLSS hotspot/navigation placeholder.
+- `[x]` Make hotspot selection open the graph and preselect the matching entity.
+- `[x]` Verify the complete path from hotspot to evidence panel locally.
+- `[ ]` Record a short demo script or screenshot once the path is stable.
+
+## Definition of done
+
+Bootstrap is complete when all of the following are true:
+
+1. A new developer can install dependencies and start Neo4j, the API, and web app
+   using the documented commands.
+2. The API reads a repeatable 5–10 node ECLSS graph from Neo4j.
+3. The frontend renders that graph, supports selection, and displays evidence.
+4. The shared Zod schemas are used at the API/data boundary and have tests.
+5. One ISS hotspot navigates to the corresponding graph entity.
+6. Root validation commands pass, or any environment-only limitation is recorded
+   in the validation log below.
+
+## Validation log
+
+| Date | Check | Result | Notes |
+|---|---|---|---|
+| 2026-07-31 | Package JSON parsing | Pass | All workspace package manifests parse. |
+| 2026-07-31 | `docker compose config` | Pass | Neo4j service and persistent volume are valid. |
+| 2026-07-31 | Domain/API/web implementation review | Pass | Schemas, bounded GraphQL reads, fixture fallback, React Flow view, evidence panel, and hotspot navigation are present. |
+| 2026-07-31 | `pnpm install` | Pass | Workspace dependencies installed and `pnpm-lock.yaml` was generated. |
+| 2026-07-31 | `pnpm typecheck` | Pass | Domain, API, and Vite web packages typecheck successfully. |
+| 2026-07-31 | `pnpm test` | Pass | Domain and API fixture tests pass; invalid depth is rejected as expected. |
+| 2026-07-31 | `pnpm lint` | Pass | All workspace lint scripts complete successfully; dedicated lint rules remain pending. |
+| 2026-07-31 | API/web production builds | Pass | TypeScript API build and Vite frontend build complete successfully. |
+| 2026-07-31 | Neo4j seed/health runtime check | Pass | Docker Desktop started Neo4j; the 8-node graph seeded and live GraphQL health/neighborhood queries returned successfully. |
+| 2026-07-31 | Vite dev server | Pass | `http://localhost:5173/graph` returns successfully. Browser interaction remains a manual check. |
+| 2026-07-31 | Browser vertical-slice check | Pass | Station hotspot navigates to the graph, the oxygen generator is selected, and evidence can be inspected. |
+
+## Local validation runbook
+
+Run these commands from the repository root on a machine with Node.js, Docker,
+and network access to the package registry:
+
+```bash
+# Install the pinned package manager, then dependencies.
+corepack enable
+corepack prepare pnpm@9.15.0 --activate
+pnpm install
+
+# Static and automated checks.
+pnpm typecheck
+pnpm test
+pnpm lint
+
+# Start Neo4j and seed the small ECLSS graph.
+docker compose up -d neo4j
+pnpm --filter @orbital/api seed:reset
+
+# In terminal 1, require the live Neo4j connection.
+NEO4J_MODE=neo4j pnpm --filter @orbital/api dev
+
+# In terminal 2, start the Vite frontend.
+pnpm --filter @orbital/web dev
+```
+
+Expected smoke checks:
+
+- Open `http://localhost:7474` and log in with `neo4j` / `password`.
+- Query API health: `curl -s http://localhost:4000/graphql -H 'content-type: application/json' --data '{"query":"{ health }"}'`.
+- Open `http://localhost:5173/graph`, select a node, and confirm its evidence appears.
+- Open `http://localhost:5173/station`, follow the hotspot link, and confirm the graph opens with the oxygen generator selected.
+
+If Neo4j is intentionally unavailable, omit `NEO4J_MODE=neo4j`; the API will use
+the deterministic fixture fallback and label the graph accordingly.
+
+## Decisions and constraints
+
+- Keep the first graph intentionally small; correctness and navigation matter
+  more than dataset breadth.
+- TypeScript is the primary language across web, API, and shared packages.
+- Zod is the runtime contract at boundaries; inferred TypeScript types are the
+  compile-time contract.
+- Neo4j access stays behind approved backend operations and parameterized Cypher.
+- AI, automated document ingestion, and large-scale simulation are explicitly
+  deferred until this vertical slice is working.
+- The ISS glTF model is explicitly deferred until a distributable asset and
+  loader path are approved; `/station` is a navigation placeholder only.
+- `FixtureGraphStore` is a deterministic local fallback. Set `NEO4J_MODE=neo4j`
+  to fail startup when Neo4j is unavailable.
+- Vite is the frontend build tool because this MVP is a client-heavy visualization
+  with a separate API; Next.js server-rendering features are not needed yet.
+
+## Change log
+
+- 2026-07-31: Created the initial workspace scaffold and this living plan.
+- 2026-07-31: Added shared Zod domain schemas/tests, an 8-node ECLSS fixture with parameterized Neo4j seed/reset commands, bounded GraphQL reads, React Flow explorer with evidence selection, and a documented hotspot placeholder. Runtime checks remain pending because pnpm/network tooling is unavailable.
+- 2026-07-31: Replaced the Next.js frontend scaffold with a smaller React + Vite app while preserving the graph, evidence panel, and hotspot routes.
+- 2026-07-31: Corrected the Neo4j JavaScript dependency/import from the nonexistent `@neo4j/driver` package to `neo4j-driver`.
+- 2026-07-31: Completed live Neo4j/API verification and corrected Neo4j relationship endpoint mapping to use domain IDs for React Flow edges.
+
+## Current phase result
+
+`PHASE_CONDITIONAL_GO`: The core bootstrap vertical slice is implemented and
+runtime-verified from Neo4j through GraphQL to the Vite graph/evidence UI. The
+glTF model path is intentionally deferred; `/station` documents and demonstrates
+the hotspot navigation contract without claiming a 3D asset exists.
