@@ -11,6 +11,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import type { GraphSnapshot } from '@orbital/domain';
 import { eclssSeedGraph } from '@orbital/graph-data';
+import SimulationPanel from './SimulationPanel';
 
 const API_QUERY = `query EclssNeighborhood($componentId: ID!, $depth: Int!) {
   componentNeighborhood(componentId: $componentId, depth: $depth) {
@@ -111,6 +112,9 @@ export default function GraphExplorer() {
       </div>
       {error && <p className="border-b border-amber-500/30 bg-amber-400/10 px-6 py-2 text-sm text-amber-100">API unavailable ({error}); showing the local fixture.</p>}
       <div className="grid min-h-[calc(100vh-89px)] grid-cols-[1fr_320px]">
+        <div className="col-span-2">
+          <SimulationPanel />
+        </div>
         <div className="min-h-[620px]">
           {nodes.length === 0 ? (
             <div className="p-8 text-slate-300">No graph entities found.</div>

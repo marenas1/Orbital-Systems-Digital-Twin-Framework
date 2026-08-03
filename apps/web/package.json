@@ -1,17 +1,19 @@
 {
   "name": "@orbital/web",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "start": "vite preview",
     "lint": "echo 'Web lint pending'",
     "typecheck": "tsc --noEmit",
-    "test": "echo 'No web tests yet'"
+    "test": "node --import tsx/esm src/simulation.test.ts"
   },
   "dependencies": {
     "@orbital/domain": "workspace:*",
     "@orbital/graph-data": "workspace:*",
+    "@orbital/simulation": "workspace:*",
     "@xyflow/react": "^12.6.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
@@ -24,6 +26,7 @@
     "@vitejs/plugin-react": "^4.4.1",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",
-    "vite": "^6.2.0"
+    "vite": "^6.2.0",
+    "tsx": "^4.19.0"
   }
 }

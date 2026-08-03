@@ -20,6 +20,9 @@ importers:
       '@orbital/graph-data':
         specifier: workspace:*
         version: link:../../packages/graph-data
+      '@orbital/simulation':
+        specifier: workspace:*
+        version: link:../../packages/simulation
       graphql:
         specifier: ^16.10.0
         version: 16.14.2
@@ -48,6 +51,9 @@ importers:
       '@orbital/graph-data':
         specifier: workspace:*
         version: link:../../packages/graph-data
+      '@orbital/simulation':
+        specifier: workspace:*
+        version: link:../../packages/simulation
       '@xyflow/react':
         specifier: ^12.6.0
         version: 12.11.2(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -76,6 +82,9 @@ importers:
       tailwindcss:
         specifier: ^4.0.0
         version: 4.3.3
+      tsx:
+        specifier: ^4.19.0
+        version: 4.23.1
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -104,6 +113,25 @@ importers:
       '@orbital/domain':
         specifier: workspace:*
         version: link:../domain
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.1
+      tsx:
+        specifier: ^4.19.0
+        version: 4.23.1
+      typescript:
+        specifier: ^5.7.0
+        version: 5.9.3
+
+  packages/simulation:
+    dependencies:
+      '@orbital/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@orbital/graph-data':
+        specifier: workspace:*
+        version: link:../graph-data
     devDependencies:
       '@types/node':
         specifier: ^22.0.0

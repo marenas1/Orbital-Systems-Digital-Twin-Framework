@@ -170,3 +170,175 @@ export const NeighborhoodInput = z.object({
   depth: z.number().int().min(1).max(3).default(1),
 });
 export type NeighborhoodInput = z.infer<typeof NeighborhoodInput>;
+
+/** Runtime-only simulation contracts. These never replace reviewed graph entities. */
+export const SimulationSource = z.literal('simulation');
+export type SimulationSource = z.infer<typeof SimulationSource>;
+
+export const TelemetrySampleStatus = z.enum(['nominal', 'warning', 'critical']);
+export type TelemetrySampleStatus = z.infer<typeof TelemetrySampleStatus>;
+
+export const TelemetrySample = z.object({
+  channelId: DomainId,
+  metric: z.string().min(1),
+  value: z.number().finite(),
+  unit: z.string().min(1),
+  simulationTimeSeconds: z.number().int().nonnegative(),
+  scenarioId: DomainId.nullable(),
+  status: TelemetrySampleStatus,
+  source: SimulationSource,
+  isSimulated: z.literal(true),
+});
+export type TelemetrySample = z.infer<typeof TelemetrySample>;
+
+const ThresholdRange = z
+  .object({
+    min: z.number().finite().optional(),
+    max: z.number().finite().optional(),
+  })
+  .superRefine((range, context) => {
+    if (range.min === undefined && range.max === undefined) {
+      context.addIssue({ code: z.ZodIssueCode.custom, message: 'at least one threshold bound is required' });
+    }
+    if (range.min !== undefined && range.max !== undefined && range.min > range.max) {
+      context.addIssue({ code: z.ZodIssueCode.custom, message: 'threshold minimum must not exceed maximum' });
+    }
+  });
+
+export const SimulationThreshold = z
+  .object({
+    channelId: DomainId,
+    warning: ThresholdRange,
+    critical: ThresholdRange,
+    basis: z.enum(['requirement', 'simulation-assumption']),
+    requirementId: DomainId.optional(),
+    rationale: z.string().min(1),
+  })
+  .superRefine((threshold, context) => {
+    if (threshold.warning.min !== undefined && threshold.critical.min !== undefined && threshold.warning.min < threshold.critical.min) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ['warning', 'min'], message: 'warning minimum must be at or above critical minimum' });
+    }
+    if (threshold.warning.max !== undefined && threshold.critical.max !== undefined && threshold.warning.max > threshold.critical.max) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ['warning', 'max'], message: 'warning maximum must be at or below critical maximum' });
+    }
+  });
+export type SimulationThreshold = z.infer<typeof SimulationThreshold>;
+
+export const AlertSeverity = z.enum(['warning', 'critical']);
+export type AlertSeverity = z.infer<typeof AlertSeverity>;
+
+export const SimulationAlert = z.object({
+  id: DomainId,
+  channelId: DomainId,
+  severity: AlertSeverity,
+  message: z.string().min(1),
+  simulationTimeSeconds: z.number().int().nonnegative(),
+  scenarioId: DomainId.nullable(),
+  acknowledged: z.boolean(),
+  source: SimulationSource,
+});
+export type SimulationAlert = z.infer<typeof SimulationAlert>;
+
+export const RequirementEvaluationState = z.enum(['satisfied', 'warning', 'violated', 'not-evaluated']);
+export type RequirementEvaluationState = z.infer<typeof RequirementEvaluationState>;
+
+export const RequirementEvaluation = z.object({
+  requirementId: DomainId,
+  state: RequirementEvaluationState,
+  evaluatedAtSimulationTimeSeconds: z.number().int().nonnegative(),
+  supportingChannelIds: z.array(DomainId),
+  explanation: z.string().min(1),
+  source: SimulationSource,
+});
+export type RequirementEvaluation = z.infer<typeof RequirementEvaluation>;
+
+export const ScenarioEffectMode = z.enum(['hold', 'ramp', 'step']);
+export type ScenarioEffectMode = z.infer<typeof ScenarioEffectMode>;
+
+export const ScenarioEffect = z
+  .object({
+    channelId: DomainId,
+    mode: ScenarioEffectMode,
+    startValue: z.number().finite().optional(),
+    endValue: z.number().finite().optional(),
+    stepValue: z.number().finite().optional(),
+    afterSeconds: z.number().int().nonnegative().optional(),
+  })
+  .superRefine((effect, context) => {
+    if (effect.mode === 'ramp' && (effect.startValue === undefined || effect.endValue === undefined)) {
+      context.addIssue({ code: z.ZodIssueCode.custom, message: 'ramp effects require startValue and endValue' });
+    }
+    if (effect.mode === 'step' && effect.stepValue === undefined) {
+      context.addIssue({ code: z.ZodIssueCode.custom, message: 'step effects require stepValue' });
+    }
+  });
+export type ScenarioEffect = z.infer<typeof ScenarioEffect>;
+
+export const ScenarioDefinition = z.object({
+  id: DomainId,
+  name: z.string().min(1),
+  failureScenarioId: DomainId,
+  description: z.string().min(1),
+  durationSeconds: z.number().int().positive().optional(),
+  effects: z.array(ScenarioEffect).min(1),
+  expectedAlertIds: z.array(DomainId),
+  expectedRequirementIds: z.array(DomainId),
+});
+export type ScenarioDefinition = z.infer<typeof ScenarioDefinition>;
+
+export const SimulationTelemetryRole = z.enum(['direct', 'derived', 'nominal']);
+export type SimulationTelemetryRole = z.infer<typeof SimulationTelemetryRole>;
+
+export const SimulationTelemetryDefinition = z.object({
+  channelId: DomainId,
+  metric: z.string().min(1),
+  unit: z.string().min(1),
+  nominalRange: z
+    .object({ min: z.number().finite(), max: z.number().finite() })
+    .refine((range) => range.min <= range.max, 'nominal minimum must not exceed maximum'),
+  role: SimulationTelemetryRole,
+});
+export type SimulationTelemetryDefinition = z.infer<typeof SimulationTelemetryDefinition>;
+
+export const SimulationDefinition = z.object({
+  systemId: DomainId,
+  telemetryDefinitions: z.array(SimulationTelemetryDefinition).min(1),
+  thresholds: z.array(SimulationThreshold),
+  requirementIds: z.array(DomainId),
+  scenarios: z.array(ScenarioDefinition).min(1),
+  stepSeconds: z.number().int().positive().default(60),
+  maxAdvanceSteps: z.number().int().positive().max(60).default(60),
+  maxSimulationTimeSeconds: z.number().int().positive().default(3600),
+});
+export type SimulationDefinition = z.infer<typeof SimulationDefinition>;
+
+export const SimulationStatus = z.enum(['idle', 'running', 'paused']);
+export type SimulationStatus = z.infer<typeof SimulationStatus>;
+
+export const SimulationState = z.object({
+  status: SimulationStatus,
+  simulationTimeSeconds: z.number().int().nonnegative(),
+  activeScenarioId: DomainId.nullable(),
+  scenario: ScenarioDefinition.nullable(),
+  samples: z.array(TelemetrySample),
+  alerts: z.array(SimulationAlert),
+  evaluations: z.array(RequirementEvaluation),
+  source: SimulationSource,
+  isSimulated: z.literal(true),
+});
+export type SimulationState = z.infer<typeof SimulationState>;
+
+export const SimulationSystemInput = z.object({ systemId: DomainId });
+export type SimulationSystemInput = z.infer<typeof SimulationSystemInput>;
+
+export const AdvanceSimulationInput = z.object({
+  systemId: DomainId,
+  steps: z.number().int().min(1).max(60).default(1),
+});
+export type AdvanceSimulationInput = z.infer<typeof AdvanceSimulationInput>;
+
+export const ActivateFailureScenarioInput = z.object({
+  systemId: DomainId,
+  scenarioId: DomainId,
+});
+export type ActivateFailureScenarioInput = z.infer<typeof ActivateFailureScenarioInput>;

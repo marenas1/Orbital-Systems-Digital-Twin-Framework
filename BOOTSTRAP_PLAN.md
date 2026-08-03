@@ -147,6 +147,11 @@ Expected smoke checks:
 - Query API health: `curl -s http://localhost:4000/graphql -H 'content-type: application/json' --data '{"query":"{ health }"}'`.
 - Open `http://localhost:5173/graph`, select a node, and confirm its evidence appears.
 - Open `http://localhost:5173/station`, follow the hotspot link, and confirm the graph opens with the oxygen generator selected.
+- On `/graph`, choose a simulation scenario, click `Activate`, then `Start` and
+  `Advance`; confirm the simulated data badge, telemetry status, alerts, and
+  requirement explanations update. Click `Reset` and confirm time, scenario,
+  alerts, and runtime evaluations clear. If the API is unavailable, the panel
+  explicitly labels its deterministic fixture fallback.
 
 If Neo4j is intentionally unavailable, omit `NEO4J_MODE=neo4j`; the API will use
 the deterministic fixture fallback and label the graph accordingly.
@@ -178,6 +183,9 @@ the deterministic fixture fallback and label the graph accordingly.
 - 2026-08-03: Phase 1 expanded the fixture to the approved Atmosphere Control
   and Supply + Atmosphere Revitalization scope, added deterministic data-quality
   checks, and preserved the GraphQL/UI contracts. Water Recovery is excluded.
+- 2026-08-03: Phase 2 added an API-owned deterministic simulation engine,
+  bounded scenario mutations, and a compact Vite simulation panel with an
+  explicitly labeled fixture fallback.
 
 ## Current phase result
 

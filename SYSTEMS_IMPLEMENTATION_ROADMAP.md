@@ -71,7 +71,7 @@ simulation state is explicitly labeled and may be reset or replayed.
 | Phase | Capability | Status | Depends on |
 |---|---|---|---|
 | 1 | Complete the Atmosphere System knowledge base (ACS + AR) | Complete with gate | Bootstrap |
-| 2 | Telemetry and simulation | Plan drafted | Phase 1 |
+| 2 | Telemetry and simulation | Complete with gate | Phase 1 |
 | 3 | Impact analysis | Not started | Phase 1, Phase 2 optional for live effects |
 | 4 | 3D station context | Deferred | Bootstrap route contract and approved glTF asset |
 | 5 | Grounded AI assistant | Not started | Phases 1–3 |
@@ -141,8 +141,8 @@ and requirement status observable without implying real operational data.
 
 - Add an in-memory simulation engine with a defined clock and reset operation.
 - Generate nominal telemetry for the modeled channels.
-- Support scenario overrides such as oxygen-generator shutdown or water-recovery
-  degradation.
+- Support exactly three bounded scenario overlays: simulated OGA shutdown,
+  simulated CDRA degradation, and simulated rapid depressurization.
 - Derive alerts and requirement status from explicit thresholds and relationships.
 - Label every generated value as simulated and expose its scenario/time context.
 - Add a small simulation panel with start, pause, reset, and scenario selection.
@@ -159,6 +159,14 @@ block its implementation.
 Resetting the same scenario produces the same result; a scenario changes the
 expected telemetry and alert state; the UI distinguishes simulated values from
 documented facts; no simulation operation changes the reviewed graph model.
+
+Phase 2 gate result: `PHASE_GO`. The API-owned fixed-step engine consumes all
+15 Phase 1 telemetry definitions and supports exactly three bounded scenarios:
+simulated OGA shutdown, simulated CDRA degradation, and simulated rapid
+depressurization. Contract, engine, GraphQL, fixture fallback, and Vite panel
+regressions pass; generated values, alerts, and evaluations are marked
+`source: simulation` and `isSimulated: true`. Neo4j graph/evidence state remains
+unchanged.
 
 ### Explicitly out of scope
 
