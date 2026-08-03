@@ -13,8 +13,9 @@ Prove this path with a deliberately small ECLSS graph:
 3D station hotspot → frontend route → GraphQL API → Neo4j → React Flow → evidence panel
 ```
 
-The initial graph should contain 5–10 ECLSS nodes. Expand to the full 25–50
-node MVP only after this path works end to end.
+The initial graph contained 5–10 ECLSS nodes. The bootstrap path now feeds the
+Phase 1 Atmosphere System catalog (ACS + AR) with 71 nodes and 103 relationships;
+Water Recovery remains explicitly out of scope.
 
 ## Status legend
 
@@ -52,7 +53,7 @@ node MVP only after this path works end to end.
 - `[x]` Implement a reusable Neo4j client module.
 - `[x]` Add health-check and graceful shutdown handling.
 - `[x]` Use parameterized queries and prohibit raw user-generated Cypher.
-- `[x]` Add seed commands for a 5–10 node ECLSS graph.
+- `[x]` Add seed commands for the reviewed Atmosphere System graph.
 - `[x]` Include relationships and evidence metadata on every seeded node/edge.
 - `[x]` Add a repeatable reset/reseed workflow for local development.
 - `[x]` Verify the graph through Neo4j Browser and an automated health/seed check.
@@ -89,7 +90,7 @@ Bootstrap is complete when all of the following are true:
 
 1. A new developer can install dependencies and start Neo4j, the API, and web app
    using the documented commands.
-2. The API reads a repeatable 5–10 node ECLSS graph from Neo4j.
+2. The API reads a repeatable, source-traceable Atmosphere System graph from Neo4j.
 3. The frontend renders that graph, supports selection, and displays evidence.
 4. The shared Zod schemas are used at the API/data boundary and have tests.
 5. One ISS hotspot navigates to the corresponding graph entity.
@@ -108,7 +109,8 @@ Bootstrap is complete when all of the following are true:
 | 2026-07-31 | `pnpm test` | Pass | Domain and API fixture tests pass; invalid depth is rejected as expected. |
 | 2026-07-31 | `pnpm lint` | Pass | All workspace lint scripts complete successfully; dedicated lint rules remain pending. |
 | 2026-07-31 | API/web production builds | Pass | TypeScript API build and Vite frontend build complete successfully. |
-| 2026-07-31 | Neo4j seed/health runtime check | Pass | Docker Desktop started Neo4j; the 8-node graph seeded and live GraphQL health/neighborhood queries returned successfully. |
+| 2026-08-03 | Phase 1 fixture validation | Pass | Deterministic graph-data validation passes for ACS + AR (71 nodes, 103 relationships); Water Recovery scope guard passes. |
+| 2026-08-03 | Live Neo4j reset/reseed and parity | Pass | Clean reset/reseed verified 71 nodes and 103 relationships with evidence on every record; live GraphQL uses domain IDs and matches fixture at neighborhood depths 1–3 and both scoped subsystem queries. |
 | 2026-07-31 | Vite dev server | Pass | `http://localhost:5173/graph` returns successfully. Browser interaction remains a manual check. |
 | 2026-07-31 | Browser vertical-slice check | Pass | Station hotspot navigates to the graph, the oxygen generator is selected, and evidence can be inspected. |
 
@@ -151,8 +153,8 @@ the deterministic fixture fallback and label the graph accordingly.
 
 ## Decisions and constraints
 
-- Keep the first graph intentionally small; correctness and navigation matter
-  more than dataset breadth.
+- Keep the approved Atmosphere System graph bounded; correctness, provenance,
+  and navigation matter more than unsupported breadth.
 - TypeScript is the primary language across web, API, and shared packages.
 - Zod is the runtime contract at boundaries; inferred TypeScript types are the
   compile-time contract.
@@ -173,10 +175,14 @@ the deterministic fixture fallback and label the graph accordingly.
 - 2026-07-31: Replaced the Next.js frontend scaffold with a smaller React + Vite app while preserving the graph, evidence panel, and hotspot routes.
 - 2026-07-31: Corrected the Neo4j JavaScript dependency/import from the nonexistent `@neo4j/driver` package to `neo4j-driver`.
 - 2026-07-31: Completed live Neo4j/API verification and corrected Neo4j relationship endpoint mapping to use domain IDs for React Flow edges.
+- 2026-08-03: Phase 1 expanded the fixture to the approved Atmosphere Control
+  and Supply + Atmosphere Revitalization scope, added deterministic data-quality
+  checks, and preserved the GraphQL/UI contracts. Water Recovery is excluded.
 
 ## Current phase result
 
-`PHASE_CONDITIONAL_GO`: The core bootstrap vertical slice is implemented and
-runtime-verified from Neo4j through GraphQL to the Vite graph/evidence UI. The
-glTF model path is intentionally deferred; `/station` documents and demonstrates
-the hotspot navigation contract without claiming a 3D asset exists.
+`PHASE_GO`: The core bootstrap vertical slice remains implemented and the Phase
+1 Atmosphere System catalog is validated from clean Neo4j through GraphQL to the
+Vite graph/evidence UI. Fixture/live parity and stable domain IDs are verified;
+the glTF model path is intentionally deferred and `/station` remains a hotspot
+contract without claiming a 3D asset exists.

@@ -30,6 +30,9 @@ export const typeDefs = /* GraphQL */ `
     label: String!
     evidence: [EvidenceRecord!]!
     properties: JSON!
+    direction: String!
+    rationale: String
+    assumptions: [String!]!
   }
   type GraphSnapshot {
     nodes: [GraphNode!]!
@@ -73,4 +76,3 @@ export function createApiSchema(store: GraphStore) {
     },
   });
 }
-

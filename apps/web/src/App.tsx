@@ -35,7 +35,7 @@ function StationPage() {
         </p>
         <a
           className="mt-8 inline-flex rounded-lg bg-cyan-400 px-4 py-2 font-medium text-slate-950"
-          href="/graph?node=component-oxygen-generator"
+          href="/graph?node=component-oxygen-generation-assembly"
         >
           Select oxygen generator hotspot
         </a>

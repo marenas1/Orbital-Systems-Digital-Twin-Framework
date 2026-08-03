@@ -3,6 +3,7 @@ import {
   Component,
   EvidenceRecord,
   GraphNode,
+  GraphEdge,
   NeighborhoodInput,
   TelemetryChannel,
 } from './index.js';
@@ -48,4 +49,8 @@ assert.deepEqual(
   }).evidence,
   [],
 );
-
+assert.equal(Component.parse({ kind: 'Component', id: 'component-pump', name: 'Pump', subsystemId: 'subsystem-acs' }).criticality, 'medium');
+assert.equal(Component.parse({ kind: 'Component', id: 'component-pump', name: 'Pump', subsystemId: 'subsystem-acs' }).lifecycleStatus, 'current');
+assert.equal(GraphEdge.parse({ id: 'edge-a-b', source: 'component-a', target: 'resource-b', relationship: 'SUPPLIES', label: 'SUPPLIES' }).direction, 'directed');
+assert.throws(() => GraphNode.parse({ id: 'not a kebab id', label: 'Component', name: 'Bad', entityType: 'Component' }));
+assert.throws(() => GraphEdge.parse({ id: 'edge-a-b', source: 'component-a', target: 'resource-b', relationship: 'SUPPLIES', label: 'SUPPLIES', assumptions: [''] }));

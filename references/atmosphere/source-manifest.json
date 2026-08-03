@@ -1,0 +1,308 @@
+{
+  "manifestVersion": "1.0",
+  "system": "Atmosphere System",
+  "scope": {
+    "topLevelFunctions": [
+      "Atmosphere Control and Supply",
+      "Atmosphere Revitalization"
+    ],
+    "includedBranches": [
+      "Cabin pressure and composition",
+      "Oxygen and nitrogen supply",
+      "Carbon dioxide removal",
+      "Trace contaminant control",
+      "Oxygen generation",
+      "Carbon dioxide reduction and oxygen recovery"
+    ],
+    "excludedForNow": [
+      "Water Recovery and Management",
+      "Thermal and Humidity Control hardware",
+      "Fire Detection and Suppression hardware",
+      "Propulsion"
+    ]
+  },
+  "sourcePolicy": {
+    "primaryDateRange": "2019-2026",
+    "olderSources": "Use only when they provide component-specific evidence unavailable in newer sources; label as historical.",
+    "proposedSystems": "Do not represent proposed or advanced hardware as current ISS hardware.",
+    "approvalRule": "No graph claim is approved without a source ID, page or section locator, and applicability classification.",
+    "canonicalSource": "The NTRS or NASA Standards URL is the source of record; local PDFs are working copies only."
+  },
+  "reviewDecision": "approved",
+  "reviewedBy": "project-owner",
+  "reviewedAt": "2026-08-03",
+  "sources": [
+    {
+      "id": "nasa-ssp-51721-baseline",
+      "title": "ISS Safety Requirements Document: International Space Station Program (Baseline)",
+      "documentId": "SSP 51721",
+      "revision": "Baseline",
+      "publicationYear": 2019,
+      "sourceType": "iss-safety-requirements",
+      "authority": "NASA International Space Station Program",
+      "canonicalUrl": "https://ntrs.nasa.gov/citations/20210009936",
+      "retrievedAt": "2026-08-03",
+      "localPath": "references/atmosphere/sources/ISSBaselineReq.pdf",
+      "applicability": "iss-baseline-safety",
+      "status": "core",
+      "supports": [
+        "Safety requirements",
+        "Hazard controls",
+        "Failure tolerance",
+        "Safety-critical services",
+        "Verification methods"
+      ],
+      "doesNotSupport": [
+        "Complete atmosphere component topology",
+        "Live telemetry values",
+        "Current operational performance for every component"
+      ],
+      "extractionStatus": "extracted",
+      "extractionScope": "targeted atmosphere-relevant safety and verification sections",
+      "extractedClaimsFile": "references/atmosphere/claims-additional.json",
+      "reviewStatus": "approved",
+      "reviewedBy": "project-owner",
+      "reviewedAt": "2026-08-03"
+    },
+    {
+      "id": "nasa-ecls-overview-events-2023",
+      "title": "ECLS Overview of Events 2023",
+      "documentId": "ICES-2024-141",
+      "revision": "2023 events overview",
+      "publicationYear": 2024,
+      "sourceType": "iss-ecls-overview",
+      "authority": "NASA / International Conference on Environmental Systems",
+      "canonicalUrl": "https://ntrs.nasa.gov/api/citations/20240005249/downloads/ICES-2024-141%20ECLS%20Overview%20of%20Events%202023%20Final.pdf",
+      "retrievedAt": "2026-08-03",
+      "localPath": null,
+      "applicability": "iss-current-architecture-context",
+      "status": "core",
+      "supports": [
+        "Current ECLS subsystem boundaries",
+        "Atmosphere Control and Supply functions",
+        "Atmosphere Revitalization functions",
+        "Major cabin atmosphere constituents"
+      ],
+      "doesNotSupport": [
+        "A complete part-level inventory",
+        "Unqualified design values"
+      ],
+      "extractionStatus": "extracted",
+      "extractedPages": [2, 6],
+      "extractedClaimsFile": "references/atmosphere/claims.json",
+      "reviewStatus": "approved",
+      "reviewedBy": "project-owner",
+      "reviewedAt": "2026-08-03"
+    },
+    {
+      "id": "nasa-eclss-air-architecture-2024",
+      "title": "ECLSS Air Architecture Overview",
+      "documentId": "ICES-2024-318",
+      "revision": "2024 final",
+      "publicationYear": 2024,
+      "sourceType": "iss-air-architecture",
+      "authority": "NASA / International Conference on Environmental Systems",
+      "canonicalUrl": "https://ntrs.nasa.gov/citations/20240006358",
+      "retrievedAt": "2026-08-03",
+      "localPath": null,
+      "applicability": "iss-current-architecture-and-interdependencies",
+      "status": "core",
+      "supports": [
+        "Air-system functions",
+        "Subsystem interdependencies",
+        "Cabin air and water quality relationships",
+        "Recent ISS configuration changes"
+      ],
+      "doesNotSupport": [
+        "A certified digital twin model",
+        "Unreferenced component-level telemetry"
+      ],
+      "extractionStatus": "extracted",
+      "extractionScope": "targeted architecture, component, and monitoring sections",
+      "extractedClaimsFile": "references/atmosphere/claims-additional.json",
+      "reviewStatus": "approved",
+      "reviewedBy": "project-owner",
+      "reviewedAt": "2026-08-03"
+    },
+    {
+      "id": "nasa-cabin-quality-ar-design-2019",
+      "title": "The Impacts of Cabin Atmosphere Quality Standards and Control Loads on Atmosphere Revitalization Process Design",
+      "documentId": "M19-7378",
+      "revision": "2019 conference paper",
+      "publicationYear": 2019,
+      "sourceType": "atmosphere-quality-and-ar-design",
+      "authority": "NASA Marshall Space Flight Center",
+      "canonicalUrl": "https://ntrs.nasa.gov/archive/nasa/casi.ntrs.nasa.gov/20190030376.pdf",
+      "retrievedAt": "2026-08-03",
+      "localPath": null,
+      "applicability": "iss-informed-atmosphere-revitalization-design",
+      "status": "core",
+      "supports": [
+        "Relationship between cabin quality limits and AR design",
+        "Contaminant-load concepts",
+        "Atmosphere revitalization design tradeoffs"
+      ],
+      "doesNotSupport": [
+        "A complete current ISS equipment inventory",
+        "A replacement for NASA safety standards"
+      ],
+      "extractionStatus": "extracted",
+      "extractionScope": "targeted AR design-basis and particulate-control sections",
+      "extractedClaimsFile": "references/atmosphere/claims-additional.json",
+      "reviewStatus": "approved",
+      "reviewedBy": "project-owner",
+      "reviewedAt": "2026-08-03"
+    },
+    {
+      "id": "nasa-cdra-on-orbit-2013",
+      "title": "Overview of International Space Station Carbon Dioxide Removal Assembly On-orbit Operations and Performance",
+      "documentId": "20130000838",
+      "revision": "On-orbit operations and performance",
+      "publicationYear": 2013,
+      "sourceType": "iss-component-operations",
+      "authority": "NASA Johnson Space Center",
+      "canonicalUrl": "https://ntrs.nasa.gov/api/citations/20130000838/downloads/20130000838.pdf",
+      "retrievedAt": "2026-08-03",
+      "localPath": null,
+      "applicability": "iss-operational-history",
+      "status": "supporting",
+      "supports": [
+        "CDRA component identity",
+        "On-orbit operational issues",
+        "Performance and failure-history candidates"
+      ],
+      "doesNotSupport": [
+        "Current status after later modifications without corroboration"
+      ],
+      "extractionStatus": "extracted",
+      "extractionScope": "complete available one-page abstract",
+      "extractedClaimsFile": "references/atmosphere/claims-additional.json",
+      "reviewStatus": "approved",
+      "reviewedBy": "project-owner",
+      "reviewedAt": "2026-08-03"
+    },
+    {
+      "id": "nasa-oga-advanced-status-2024",
+      "title": "Status of the Advanced Oxygen Generation Assembly",
+      "documentId": "ICES-2024-101",
+      "revision": "2024 conference paper",
+      "publicationYear": 2024,
+      "sourceType": "oxygen-generation-status",
+      "authority": "NASA Marshall Space Flight Center / NASA Johnson Space Center",
+      "canonicalUrl": "https://ntrs.nasa.gov/citations/20240006776",
+      "retrievedAt": "2026-08-03",
+      "localPath": null,
+      "applicability": "iss-oga-history-and-future-upgrade-context",
+      "status": "supporting",
+      "supports": [
+        "OGA role and heritage",
+        "Lessons learned from ISS OGA operations",
+        "Boundary between current OGA and proposed advanced OGA"
+      ],
+      "doesNotSupport": [
+        "Treating AOGA features as current ISS capability"
+      ],
+      "extractionStatus": "extracted",
+      "extractionScope": "targeted current OGA description and AOGA upgrade sections",
+      "extractedClaimsFile": "references/atmosphere/claims-additional.json",
+      "reviewStatus": "approved",
+      "reviewedBy": "project-owner",
+      "reviewedAt": "2026-08-03"
+    },
+    {
+      "id": "nasa-oxygen-recovery-2024",
+      "title": "Comprehensive Evaluation of Electrochemical Hydrogen Separator as Hydrogen Recovery Solution for Plasma Pyrolysis Assembly",
+      "documentId": "ICES-2024-191",
+      "revision": "2024 conference paper",
+      "publicationYear": 2024,
+      "sourceType": "oxygen-recovery-research",
+      "authority": "NASA / International Conference on Environmental Systems",
+      "canonicalUrl": "https://ntrs.nasa.gov/citations/20240006109",
+      "retrievedAt": "2026-08-03",
+      "localPath": null,
+      "applicability": "iss-baseline-and-proposed-oxygen-recovery",
+      "status": "supplemental",
+      "supports": [
+        "Current Sabatier/OGA oxygen-recovery context",
+        "Hydrogen availability constraint",
+        "Proposed methane-processing research"
+      ],
+      "doesNotSupport": [
+        "Adding proposed plasma-pyrolysis hardware to the current baseline graph"
+      ],
+      "extractionStatus": "extracted",
+      "extractionScope": "targeted current-architecture and proposed-research sections",
+      "extractedClaimsFile": "references/atmosphere/claims-additional.json",
+      "reviewStatus": "approved",
+      "reviewedBy": "project-owner",
+      "reviewedAt": "2026-08-03"
+    },
+    {
+      "id": "nasa-std-3001-volume-2",
+      "title": "NASA Spaceflight Human System Standard Volume 2: Human Factors, Habitability, and Environmental Health",
+      "documentId": "NASA-STD-3001 Vol 2",
+      "revision": "Current NASA web publication",
+      "publicationYear": 2026,
+      "sourceType": "human-spaceflight-standard",
+      "authority": "NASA",
+      "canonicalUrl": "https://www.nasa.gov/reference/nasa-std-3001v2/",
+      "retrievedAt": "2026-08-03",
+      "localPath": null,
+      "applicability": "agency-wide-human-spaceflight-habitability",
+      "status": "core",
+      "supports": [
+        "Habitability and environmental health requirements",
+        "Atmosphere-related crew constraints",
+        "Human-system verification context"
+      ],
+      "doesNotSupport": [
+        "ISS component topology by itself"
+      ],
+      "extractionStatus": "extracted",
+      "extractionScope": "targeted atmosphere requirements in Volume 2 Revision F",
+      "extractedClaimsFile": "references/atmosphere/claims-additional.json",
+      "reviewStatus": "approved",
+      "reviewedBy": "project-owner",
+      "reviewedAt": "2026-08-03"
+    },
+    {
+      "id": "nasa-jsc-20584",
+      "title": "Spacecraft Maximum Allowable Concentrations for Airborne Contaminants",
+      "documentId": "JSC-20584",
+      "revision": "Baseline",
+      "publicationYear": 2008,
+      "sourceType": "airborne-contaminant-standard",
+      "authority": "NASA Johnson Space Center",
+      "canonicalUrl": "https://standards.nasa.gov/standard/JSC/JSC-20584",
+      "retrievedAt": "2026-08-03",
+      "localPath": null,
+      "applicability": "spacecraft-air-quality-guideline",
+      "status": "supporting",
+      "supports": [
+        "Airborne contaminant limit records",
+        "Trace contaminant control requirements"
+      ],
+      "doesNotSupport": [
+        "Current ISS hardware performance without additional evidence"
+      ],
+      "extractionStatus": "extracted",
+      "extractionScope": "SMAC table structure and representative atmosphere contaminant rows",
+      "extractedClaimsFile": "references/atmosphere/claims-additional.json",
+      "reviewStatus": "approved",
+      "reviewedBy": "project-owner",
+      "reviewedAt": "2026-08-03"
+    }
+  ],
+  "excludedSources": [
+    {
+      "title": "Engineering Criteria for Spacecraft Cabin Atmosphere Selection",
+      "documentId": "NASA-CR-891",
+      "publicationYear": 1967,
+      "reason": "Historical general-spacecraft context; excluded from the current Atmosphere System source set by project decision."
+    },
+    {
+      "title": "Propulsion document provided outside the repository",
+      "reason": "Not relevant to the Atmosphere System scope; reserve for a future propulsion domain if needed."
+    }
+  ]
+}

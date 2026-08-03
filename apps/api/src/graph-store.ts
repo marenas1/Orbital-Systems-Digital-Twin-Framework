@@ -5,7 +5,7 @@ import {
   GraphSnapshot,
   NeighborhoodInput,
 } from '@orbital/domain';
-import { eclssEdges, eclssNodes, resetStatements, seedStatements } from '@orbital/graph-data';
+import { eclssEdges, eclssNodes, resetStatements, seedStatements, validateEclssGraph, eclssSeedGraph, verificationStatements } from '@orbital/graph-data';
 
 export type GraphStore = {
   getSubsystem(id: string): Promise<GraphSnapshot | null>;
@@ -107,11 +107,12 @@ const NEIGHBORHOOD_QUERIES: Record<number, string> = {
 };
 
 function neighborhoodQuery(depth: 1 | 2 | 3): string {
-  return `MATCH (root:Entity {id: $id, entityType: "Component"})-[relationships:RELATES_TO*1..${depth}]-(neighbor:Entity)
-WITH collect(DISTINCT neighbor) AS nodes, collect(DISTINCT relationships) AS relationshipPaths
-UNWIND relationshipPaths AS relationshipPath
-UNWIND relationshipPath AS relationship
-RETURN nodes, collect(DISTINCT relationship) AS relationships`;
+  return `MATCH (root:Entity {id: $id, entityType: "Component"})-[:RELATES_TO*1..${depth}]-(neighbor:Entity)
+WITH root, collect(DISTINCT neighbor) AS neighbors
+WITH neighbors, [n IN neighbors | n.id] + [root.id] AS ids
+MATCH (source:Entity)-[r:RELATES_TO]-(target:Entity)
+WHERE source.id IN ids AND target.id IN ids
+RETURN neighbors AS nodes, collect(DISTINCT r) AS relationships`;
 }
 
 export function createNeo4jStore(settings = neo4jSettingsFromEnv()): Neo4jGraphStore {
@@ -172,6 +173,8 @@ export async function createResilientGraphStore(): Promise<GraphStore> {
 }
 
 export async function seedNeo4j(settings = neo4jSettingsFromEnv(), reset = false): Promise<void> {
+  const quality = validateEclssGraph(eclssSeedGraph);
+  if (!quality.valid) throw new Error(`Refusing to seed invalid Atmosphere System graph:\n${quality.errors.join('\n')}`);
   const driver = neo4j.driver(settings.uri, neo4j.auth.basic(settings.username, settings.password));
   const session = driver.session({ database: settings.database });
   try {
@@ -179,10 +182,27 @@ export async function seedNeo4j(settings = neo4jSettingsFromEnv(), reset = false
     await session.run(seedStatements[0]);
     await session.run(seedStatements[1], { nodes: eclssNodes.map(serializeNode) });
     await session.run(seedStatements[2], { edges: eclssEdges.map(serializeEdge) });
+    const nodeCounts = (await session.run(verificationStatements.nodeCounts)).records[0];
+    const edgeCounts = (await session.run(verificationStatements.edgeCounts)).records[0];
+    const nodes = toNumber(nodeCounts?.get('nodes'));
+    const evidencedNodes = toNumber(nodeCounts?.get('evidencedNodes'));
+    const edges = toNumber(edgeCounts?.get('edges'));
+    const evidencedEdges = toNumber(edgeCounts?.get('evidencedEdges'));
+    const exact = reset;
+    const expected = quality.counts;
+    if ((exact ? nodes !== expected.nodes : nodes < expected.nodes) || (exact ? edges !== expected.edges : edges < expected.edges) || evidencedNodes < expected.nodes || evidencedEdges < expected.edges) {
+      throw new Error(`Neo4j seed verification failed (nodes ${nodes}/${expected.nodes}, edges ${edges}/${expected.edges}, evidenced nodes ${evidencedNodes}, evidenced edges ${evidencedEdges})`);
+    }
   } finally {
     await session.close();
     await driver.close();
   }
+}
+
+function toNumber(value: unknown): number {
+  if (typeof value === 'number') return value;
+  if (value && typeof (value as { toNumber?: unknown }).toNumber === 'function') return (value as { toNumber: () => number }).toNumber();
+  return Number(value ?? 0);
 }
 
 function serializeNode(node: GraphNode): Record<string, unknown> {
@@ -190,7 +210,7 @@ function serializeNode(node: GraphNode): Record<string, unknown> {
     id: node.id,
     name: node.name,
     entityType: node.entityType,
-    properties: node.properties,
+    properties: serializeProperties(node.properties),
     evidence: JSON.stringify(node.evidence),
   };
 }
@@ -203,11 +223,14 @@ function serializeEdge(edge: GraphEdge): Record<string, unknown> {
     relationship: edge.relationship,
     label: edge.label,
     evidence: JSON.stringify(edge.evidence),
+    direction: edge.direction,
+    rationale: edge.rationale ?? null,
+    assumptions: edge.assumptions,
   };
 }
 
 function mapNode(node: Node): GraphNode {
-  const properties = node.properties as Record<string, unknown>;
+  const properties = restoreProperties(node.properties as Record<string, unknown>);
   return GraphNode.parse({
     id: String(properties.id ?? node.elementId),
     name: String(properties.name ?? properties.id ?? node.elementId),
@@ -216,6 +239,30 @@ function mapNode(node: Node): GraphNode {
     evidence: parseEvidence(properties.evidence),
     properties,
   });
+}
+
+/** Neo4j node properties cannot contain nested maps. Preserve those values as
+ * JSON strings at the storage boundary and restore them for the shared API
+ * contract (currently nominal telemetry ranges are the nested value). */
+function serializeProperties(properties: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(properties)
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => [key, value && typeof value === 'object' && !Array.isArray(value) ? JSON.stringify(value) : value]),
+  );
+}
+
+function restoreProperties(properties: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(properties).map(([key, value]) => {
+      if (typeof value !== 'string' || (!value.startsWith('{') && !value.startsWith('['))) return [key, value];
+      try {
+        return [key, JSON.parse(value)];
+      } catch {
+        return [key, value];
+      }
+    }),
+  );
 }
 
 function mapRelationship(relationship: Relationship, source: string, target: string): GraphEdge {
@@ -229,6 +276,9 @@ function mapRelationship(relationship: Relationship, source: string, target: str
     label: String(properties.label ?? relationshipType.replace(/_/g, ' ')),
     evidence: parseEvidence(properties.evidence),
     properties,
+    direction: properties.direction === 'undirected' ? 'undirected' : 'directed',
+    rationale: typeof properties.rationale === 'string' ? properties.rationale : undefined,
+    assumptions: Array.isArray(properties.assumptions) ? properties.assumptions : [],
   });
 }
 

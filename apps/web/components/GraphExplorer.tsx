@@ -35,7 +35,7 @@ export default function GraphExplorer() {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         query: API_QUERY,
-        variables: { componentId: initialId ?? 'component-oxygen-generator', depth: 2 },
+        variables: { componentId: initialId ?? 'component-oxygen-generation-assembly', depth: 2 },
       }),
       signal: controller.signal,
     })

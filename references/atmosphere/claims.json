@@ -1,0 +1,158 @@
+{
+  "claimsVersion": "1.0",
+  "system": "Atmosphere System",
+  "sourceId": "nasa-ecls-overview-events-2023",
+  "sourceTitle": "ECLS Overview of Events 2023",
+  "sourceUri": "https://ntrs.nasa.gov/api/citations/20240005249/downloads/ICES-2024-141%20ECLS%20Overview%20of%20Events%202023%20Final.pdf",
+  "extractedAt": "2026-08-03",
+  "extractionScope": [
+    {
+      "pageNumber": 2,
+      "section": "A. ISS ECLS OVERVIEW",
+      "subsections": [
+        "1. Atmosphere Control and Supply (ACS)",
+        "3. Atmosphere Revitalization (AR) & Vacuum System (VS)"
+      ]
+    },
+    {
+      "pageNumber": 6,
+      "section": "B. Atmosphere Revitalization",
+      "subsections": [
+        "1. Carbon Dioxide Removal Assembly (CDRA) Status"
+      ]
+    }
+  ],
+  "reviewPolicy": "Manual extraction with source locators and applicability classification; accepted claims remain subject to domain-ID mapping before graph publication.",
+  "reviewDecision": "approved",
+  "reviewedBy": "project-owner",
+  "reviewedAt": "2026-08-03",
+  "claims": [
+    {
+      "claimId": "atm-overview-001",
+      "subjectId": "subsystem-eclss",
+      "predicate": "hasMajorSubsystem",
+      "value": [
+        "Atmosphere Control and Supply",
+        "Temperature and Humidity Control",
+        "Fire Detection and Suppression",
+        "Atmosphere Revitalization",
+        "Water Recovery and Management",
+        "Vacuum System"
+      ],
+      "locator": {
+        "pageNumber": 2,
+        "section": "A. ISS ECLS OVERVIEW"
+      },
+      "summary": "The paper defines six major ISS ECLS subsystems, including Atmosphere Control and Supply and Atmosphere Revitalization.",
+      "applicability": "iss-current-architecture-context",
+      "claimType": "taxonomy",
+      "evidenceLevel": "high",
+      "reviewStatus": "approved",
+      "graphAction": "Use to establish the subsystem boundary; do not infer a part-level inventory."
+    },
+    {
+      "claimId": "atm-overview-002",
+      "subjectId": "subsystem-atmosphere-control-supply",
+      "predicate": "providesFunction",
+      "value": [
+        "Cabin atmosphere pressure control",
+        "Overpressure relief",
+        "Pressure equalization",
+        "Rapid depressurization detection and response",
+        "Nitrogen and oxygen distribution",
+        "Nitrogen and oxygen high-pressure tank recharge from NORS tanks delivered on unmanned logistics vehicles"
+      ],
+      "locator": {
+        "pageNumber": 2,
+        "section": "A. ISS ECLS OVERVIEW",
+        "subsection": "1. Atmosphere Control and Supply (ACS)"
+      },
+      "summary": "ACS is described as the ISS function set for cabin pressure management, depressurization response, and nitrogen/oxygen distribution and resupply.",
+      "applicability": "iss-current-architecture-context",
+      "claimType": "functional-boundary",
+      "evidenceLevel": "high",
+      "reviewStatus": "approved",
+      "graphAction": "Create ACS function records only after stable domain IDs are agreed."
+    },
+    {
+      "claimId": "atm-overview-003",
+      "subjectId": "subsystem-atmosphere-revitalization",
+      "predicate": "providesFunction",
+      "value": [
+        "Carbon dioxide removal",
+        "Removal or control of potentially hazardous volatile trace contaminants from spills, crew metabolism, and equipment off-gassing"
+      ],
+      "locator": {
+        "pageNumber": 2,
+        "section": "A. ISS ECLS OVERVIEW",
+        "subsection": "3. Atmosphere Revitalization (AR) & Vacuum System (VS)"
+      },
+      "summary": "AR is described as maintaining cabin contaminant levels by removing carbon dioxide and potentially hazardous volatile trace contaminants.",
+      "applicability": "iss-current-architecture-context",
+      "claimType": "functional-boundary",
+      "evidenceLevel": "high",
+      "reviewStatus": "approved",
+      "graphAction": "Use for AR functional coverage; keep contaminant limits in standards-derived claims."
+    },
+    {
+      "claimId": "atm-overview-004",
+      "subjectId": "subsystem-atmosphere-revitalization",
+      "predicate": "monitorsAtmosphereConstituent",
+      "value": [
+        "O2",
+        "N2",
+        "CO2",
+        "H2",
+        "CH4",
+        "H2O"
+      ],
+      "locator": {
+        "pageNumber": 2,
+        "section": "A. ISS ECLS OVERVIEW",
+        "subsection": "3. Atmosphere Revitalization (AR) & Vacuum System (VS)"
+      },
+      "summary": "The paper states that the ISS habitable environment is monitored for six major constituents: O2, N2, CO2, H2, CH4, and H2O.",
+      "applicability": "iss-current-architecture-context",
+      "claimType": "monitoring-scope",
+      "evidenceLevel": "high",
+      "reviewStatus": "approved",
+      "graphAction": "Use to define monitored constituent vocabulary; do not assign nominal ranges from this source."
+    },
+    {
+      "claimId": "atm-overview-005",
+      "subjectId": "component-sample-distribution-system",
+      "predicate": "routesCabinAirSamplesTo",
+      "objectId": "component-major-constituent-analyzer",
+      "locator": {
+        "pageNumber": 2,
+        "section": "A. ISS ECLS OVERVIEW",
+        "subsection": "3. Atmosphere Revitalization (AR) & Vacuum System (VS)"
+      },
+      "summary": "In the US On-orbit Segment, the Sample Distribution System carries cabin-air samples from modules to the Major Constituent Analyzer mass spectrometer.",
+      "applicability": "iss-current-architecture-context",
+      "claimType": "measurement-path",
+      "evidenceLevel": "high",
+      "reviewStatus": "approved",
+      "graphAction": "Candidate monitoring relationship; corroborate component naming and topology before seeding."
+    },
+    {
+      "claimId": "atm-overview-006",
+      "subjectId": "component-carbon-dioxide-removal-assembly",
+      "predicate": "hadOperationalEvent",
+      "value": {
+        "eventYear": 2023,
+        "summary": "Both CDRA units showed increased system differential pressure; the paper associated the rise with bed-cleaning needs and identified both units as using the latest -5 bed ORU design at the time of reporting."
+      },
+      "locator": {
+        "pageNumber": 6,
+        "section": "B. Atmosphere Revitalization",
+        "subsection": "1. Carbon Dioxide Removal Assembly (CDRA) Status"
+      },
+      "applicability": "iss-2023-operational-event",
+      "claimType": "operational-event",
+      "evidenceLevel": "medium",
+      "reviewStatus": "approved",
+      "graphAction": "Keep as dated operational history; do not convert into a current nominal telemetry value."
+    }
+  ]
+}

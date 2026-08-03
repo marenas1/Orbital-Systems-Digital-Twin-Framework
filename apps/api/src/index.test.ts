@@ -19,17 +19,17 @@ const neighborhood = await yoga.fetch('http://localhost/graphql', {
     query: `query ($id: ID!, $depth: Int!) {
       componentNeighborhood(componentId: $id, depth: $depth) { nodes { id } edges { id relationship } }
     }`,
-    variables: { id: 'component-oxygen-generator', depth: 1 },
+    variables: { id: 'component-oxygen-generation-assembly', depth: 1 },
   }),
 });
 const neighborhoodPayload = (await neighborhood.json()) as { data?: { componentNeighborhood: { nodes: { id: string }[] } } };
-assert.ok(neighborhoodPayload.data?.componentNeighborhood.nodes.some((node) => node.id === 'component-oxygen-generator'));
+assert.ok(neighborhoodPayload.data?.componentNeighborhood.nodes.some((node) => node.id === 'component-oxygen-generation-assembly'));
 
 const invalidDepth = await yoga.fetch('http://localhost/graphql', {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify({
-    query: '{ componentNeighborhood(componentId: "component-oxygen-generator", depth: 4) { nodes { id } } }',
+    query: '{ componentNeighborhood(componentId: "component-oxygen-generation-assembly", depth: 4) { nodes { id } } }',
   }),
 });
 assert.ok(((await invalidDepth.json()) as { errors?: unknown[] }).errors?.length);
