@@ -72,7 +72,7 @@ simulation state is explicitly labeled and may be reset or replayed.
 |---|---|---|---|
 | 1 | Complete the Atmosphere System knowledge base (ACS + AR) | Complete with gate | Bootstrap |
 | 2 | Telemetry and simulation | Complete with gate | Phase 1 |
-| 3 | Impact analysis | Not started | Phase 1, Phase 2 optional for live effects |
+| 3 | Impact analysis | Complete with gate | Phase 1, Phase 2 optional for live effects |
 | 4 | 3D station context | Deferred | Bootstrap route contract and approved glTF asset |
 | 5 | Grounded AI assistant | Not started | Phases 1–3 |
 | 6 | Reviewed document ingestion | Not started | Evidence model and review workflow |
@@ -182,6 +182,8 @@ probabilistic failure prediction.
 Let a user select a failed or degraded component and see the affected downstream
 components, resources, requirements, and paths.
 
+Detailed execution plan: [PHASE_3_IMPACT_ANALYSIS_PLAN.md](PHASE_3_IMPACT_ANALYSIS_PLAN.md).
+
 ### Deliverables
 
 - Add a bounded, predefined impact traversal in the API.
@@ -208,6 +210,21 @@ same paths returned by the API.
 
 Unbounded arbitrary Cypher, free-form user queries, and automated engineering
 recommendations.
+
+### Phase 3 gate result
+
+`PHASE_GO`. The pure `@orbital/impact` analyzer enforces the centralized
+relationship allowlist, 1–3 depth ceiling, 1–100 path ceiling, deterministic
+ordering, cycle prevention, and failure-root context semantics. The API now
+provides a scoped `systemSnapshot` boundary and `impactAnalysis` GraphQL
+operation for documented and active-scenario modes. The Vite graph highlights
+exactly returned node/edge IDs while preserving the evidence panel. Contract,
+analyzer, API, fixture fallback, UI helper, typecheck, test, lint, and build
+checks pass; reviewed graph/evidence/requirements and simulation definitions
+remain immutable.
+
+The Phase 4 handoff may consume returned paths for spatial highlighting, but no
+3D assets or spatial assumptions are introduced by this phase.
 
 ---
 
@@ -427,3 +444,5 @@ an unlabeled simulated value, or a change that cannot be traced to its source.
   bootstrap vertical slice.
 - 2026-08-03: Drafted the scoped Phase 2 telemetry and deterministic simulation
   plan for the approved Atmosphere System graph.
+- 2026-08-03: Drafted the bounded Phase 3 impact-analysis plan for documented
+  graph paths and scenario-adjusted annotations.

@@ -11,6 +11,7 @@ type SimulationResponse = {
 
 type SimulationPanelProps = {
   systemId?: string;
+  onStateChange?: (state: SimulationState, source: 'api' | 'fixture') => void;
 };
 
 type SimulationAlertView = SimulationAlert & {
@@ -55,7 +56,7 @@ function nominalRange(channelId: string): string {
   return typeof range?.min === 'number' && typeof range.max === 'number' ? `${range.min}–${range.max}` : '—';
 }
 
-export default function SimulationPanel({ systemId = 'system-atmosphere' }: SimulationPanelProps) {
+export default function SimulationPanel({ systemId = 'system-atmosphere', onStateChange }: SimulationPanelProps) {
   const fixtureEngine = useRef<SimulationEngine | null>(null);
   const [state, setState] = useState<SimulationState | null>(null);
   const [scenarios, setScenarios] = useState<ScenarioDefinition[]>([]);
@@ -83,6 +84,7 @@ export default function SimulationPanel({ systemId = 'system-atmosphere' }: Simu
       .then((data) => {
         if (cancelled) return;
         setState(data.simulationState);
+        onStateChange?.(data.simulationState, 'api');
         setScenarios(data.simulationScenarios);
         setSelectedScenarioId(data.simulationScenarios[0]?.id ?? '');
         setSource('api');
@@ -95,6 +97,7 @@ export default function SimulationPanel({ systemId = 'system-atmosphere' }: Simu
         fixtureEngine.current = engine;
         const localScenarios = engine.definition.scenarios;
         setState(engine.getState());
+        onStateChange?.(engine.getState(), 'fixture');
         setScenarios(localScenarios);
         setSelectedScenarioId(localScenarios[0]?.id ?? '');
         setSource('fixture');
@@ -104,7 +107,7 @@ export default function SimulationPanel({ systemId = 'system-atmosphere' }: Simu
     return () => {
       cancelled = true;
     };
-  }, [systemId]);
+  }, [onStateChange, systemId]);
 
   const command = async (query: string, variables: Record<string, unknown> = { systemId }) => {
     if (source === 'fixture' && fixtureEngine.current) {
@@ -121,12 +124,16 @@ export default function SimulationPanel({ systemId = 'system-atmosphere' }: Simu
                 ? engine.activateScenario(String(variables.scenarioId))
                 : engine.getState();
       setState(next);
+      onStateChange?.(next, 'fixture');
       return;
     }
     try {
       const data = await fetchGraphql<{ [key: string]: SimulationState }>(query, variables);
       const next = Object.values(data)[0];
-      if (next) setState(next);
+      if (next) {
+        setState(next);
+        onStateChange?.(next, 'api');
+      }
       setError(null);
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : 'Simulation command failed');

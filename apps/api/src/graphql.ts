@@ -1,5 +1,6 @@
 import { createSchema } from 'graphql-yoga';
 import { AdvanceSimulationInput, ActivateFailureScenarioInput, GraphSnapshot, NeighborhoodInput, SimulationState, SimulationSystemInput } from '@orbital/domain';
+import { DEFAULT_IMPACT_DEPTH, DEFAULT_IMPACT_PATHS, ImpactAnalysisInput, analyzeImpact } from '@orbital/impact';
 import { ATMOSPHERE_SYSTEM_ID, SimulationEngine, getScenarioDefinitions, getThresholdForChannel } from '@orbital/simulation';
 import type { GraphStore } from './graph-store.js';
 
@@ -38,6 +39,51 @@ export const typeDefs = /* GraphQL */ `
   type GraphSnapshot {
     nodes: [GraphNode!]!
     edges: [GraphEdge!]!
+  }
+  type ImpactNode {
+    id: ID!
+    name: String!
+    entityType: String!
+    pathDepth: Int!
+    criticality: String
+    role: String!
+    isScenarioAffected: Boolean!
+  }
+  type ImpactPath {
+    id: ID!
+    nodeIds: [ID!]!
+    edgeIds: [ID!]!
+    relationships: [String!]!
+    depth: Int!
+    terminalNodeId: ID!
+    terminalEntityType: String!
+    isScenarioAffected: Boolean!
+    basis: String!
+  }
+  type ImpactSummary {
+    componentCount: Int!
+    resourceCount: Int!
+    requirementCount: Int!
+    telemetryCount: Int!
+    criticalCount: Int!
+    maxDepthReached: Int!
+  }
+  type ImpactAnalysis {
+    systemId: ID!
+    root: ImpactNode!
+    mode: String!
+    scenarioId: ID
+    paths: [ImpactPath!]!
+    affectedNodes: [ImpactNode!]!
+    affectedResourceIds: [ID!]!
+    affectedRequirementIds: [ID!]!
+    affectedTelemetryChannelIds: [ID!]!
+    summary: ImpactSummary!
+    truncated: Boolean!
+    explanation: String!
+    basis: String!
+    source: String!
+    isSimulated: Boolean!
   }
   type TelemetrySample {
     channelId: ID!
@@ -107,10 +153,20 @@ export const typeDefs = /* GraphQL */ `
     isSimulated: Boolean!
   }
   scalar JSON
+  input ImpactAnalysisInput {
+    systemId: ID!
+    rootId: ID!
+    mode: String!
+    scenarioId: ID
+    maxDepth: Int = ${DEFAULT_IMPACT_DEPTH}
+    maxPaths: Int = ${DEFAULT_IMPACT_PATHS}
+  }
   type Query {
     health: String!
+    systemSnapshot(systemId: ID!): GraphSnapshot!
     subsystem(id: ID!): GraphSnapshot
     componentNeighborhood(componentId: ID!, depth: Int = 1): GraphSnapshot!
+    impactAnalysis(input: ImpactAnalysisInput!): ImpactAnalysis!
     simulationState(systemId: ID!): SimulationState!
     telemetrySnapshot(systemId: ID!): [TelemetrySample!]!
     activeAlerts(systemId: ID!): [SimulationAlert!]!
@@ -142,6 +198,11 @@ export function createApiSchema(store: GraphStore) {
       },
       Query: {
         health: () => 'ok',
+        systemSnapshot: async (_parent: unknown, args: { systemId: string }) => {
+          const parsed = SimulationSystemInput.parse({ systemId: args.systemId });
+          if (parsed.systemId !== ATMOSPHERE_SYSTEM_ID) throw new Error(`Unknown graph system: ${parsed.systemId}`);
+          return GraphSnapshot.parse(await store.getSystemSnapshot(parsed.systemId));
+        },
         subsystem: async (_parent: unknown, args: { id: string }) => {
           if (!args.id || args.id.length > 200) throw new Error('id is invalid');
           const snapshot = await store.getSubsystem(args.id);
@@ -156,6 +217,20 @@ export function createApiSchema(store: GraphStore) {
             depth: args.depth ?? 1,
           });
           return GraphSnapshot.parse(await store.getNeighborhood(input.componentId, input.depth));
+        },
+        impactAnalysis: async (_parent: unknown, args: { input: unknown }) => {
+          const input = ImpactAnalysisInput.parse(args.input);
+          if (input.mode === 'documented-graph') {
+            const snapshot = GraphSnapshot.parse(await store.getSystemSnapshot(input.systemId));
+            return analyzeImpact({ input, snapshot });
+          }
+          const engine = getSimulation(input.systemId);
+          const state = engine.getState();
+          const scenario = engine.definition.scenarios.find((candidate) => candidate.id === input.scenarioId);
+          if (!scenario) throw new Error(`Unknown simulation scenario: ${input.scenarioId}`);
+          if (state.activeScenarioId !== input.scenarioId || !state.scenario) throw new Error(`scenario ${input.scenarioId} is not active in the API-owned simulation state`);
+          const snapshot = GraphSnapshot.parse(await store.getSystemSnapshot(input.systemId));
+          return analyzeImpact({ input, snapshot, simulationState: state, scenario, scenarios: engine.definition.scenarios });
         },
         simulationState: (_parent: unknown, args: { systemId: string }) => SimulationState.parse(getSimulation(args.systemId).getState()),
         telemetrySnapshot: (_parent: unknown, args: { systemId: string }) => getSimulation(args.systemId).getState().samples,

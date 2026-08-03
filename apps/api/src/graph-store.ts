@@ -6,8 +6,10 @@ import {
   NeighborhoodInput,
 } from '@orbital/domain';
 import { eclssEdges, eclssNodes, resetStatements, seedStatements, validateEclssGraph, eclssSeedGraph, verificationStatements } from '@orbital/graph-data';
+import { ATMOSPHERE_SYSTEM_ID } from '@orbital/impact';
 
 export type GraphStore = {
+  getSystemSnapshot(systemId: string): Promise<GraphSnapshot>;
   getSubsystem(id: string): Promise<GraphSnapshot | null>;
   getNeighborhood(componentId: string, depth: number): Promise<GraphSnapshot>;
   close(): Promise<void>;
@@ -34,6 +36,30 @@ export class Neo4jGraphStore implements GraphStore {
 
   async verifyConnectivity(): Promise<void> {
     await this.driver.verifyConnectivity();
+  }
+
+  async getSystemSnapshot(systemId: string): Promise<GraphSnapshot> {
+    if (systemId !== ATMOSPHERE_SYSTEM_ID) throw new Error(`Unknown graph system: ${systemId}`);
+    const session = this.driver.session({ database: this.database });
+    try {
+      // This is fixed application Cypher: the system ID is parameterized and the
+      // traversal is intentionally unbounded only within the one approved graph
+      // component. No user-controlled relationship, label, or depth is accepted.
+      const result = await session.run(SYSTEM_SNAPSHOT_QUERY, { systemId });
+      const record = result.records[0];
+      if (!record) return { nodes: [], edges: [] };
+      const nodes = ((record.get('nodes') as Node[]) ?? []).map(mapNode);
+      const relationships = ((record.get('relationships') as Relationship[]) ?? []).map((relationship) =>
+        mapRelationship(
+          relationship,
+          String((relationship as Relationship & { startNodeElementId?: string }).startNodeElementId ?? ''),
+          String((relationship as Relationship & { endNodeElementId?: string }).endNodeElementId ?? ''),
+        ),
+      );
+      return GraphSnapshot.parse({ nodes: dedupeNodes(nodes), edges: dedupeEdges(relationships) });
+    } finally {
+      await session.close();
+    }
   }
 
   async getSubsystem(id: string): Promise<GraphSnapshot | null> {
@@ -106,6 +132,18 @@ const NEIGHBORHOOD_QUERIES: Record<number, string> = {
   3: neighborhoodQuery(3),
 };
 
+const SYSTEM_SNAPSHOT_QUERY = `
+MATCH (system:Entity {id: $systemId, entityType: "System"})
+MATCH path = (system)-[:RELATES_TO*0..]-(member:Entity)
+WITH collect(DISTINCT member) + [system] AS members
+UNWIND members AS member
+WITH collect(DISTINCT member) AS nodes
+UNWIND nodes AS source
+UNWIND nodes AS target
+OPTIONAL MATCH (source)-[r:RELATES_TO]->(target)
+WITH nodes, collect(DISTINCT r) AS relationships
+RETURN nodes, [relationship IN relationships WHERE relationship IS NOT NULL] AS relationships`;
+
 function neighborhoodQuery(depth: 1 | 2 | 3): string {
   return `MATCH (root:Entity {id: $id, entityType: "Component"})-[:RELATES_TO*1..${depth}]-(neighbor:Entity)
 WITH root, collect(DISTINCT neighbor) AS neighbors
@@ -122,6 +160,11 @@ export function createNeo4jStore(settings = neo4jSettingsFromEnv()): Neo4jGraphS
 
 /** A deterministic local fallback used when Neo4j is not running. */
 export class FixtureGraphStore implements GraphStore {
+  async getSystemSnapshot(systemId: string): Promise<GraphSnapshot> {
+    if (systemId !== ATMOSPHERE_SYSTEM_ID) throw new Error(`Unknown graph system: ${systemId}`);
+    return cloneSnapshot(eclssSeedGraph);
+  }
+
   async getSubsystem(id: string): Promise<GraphSnapshot | null> {
     const root = eclssNodes.find((node) => node.id === id && node.entityType === 'Subsystem');
     if (!root) return null;
@@ -156,6 +199,10 @@ export class FixtureGraphStore implements GraphStore {
   }
 
   async close(): Promise<void> {}
+}
+
+function cloneSnapshot(snapshot: GraphSnapshot): GraphSnapshot {
+  return GraphSnapshot.parse(JSON.parse(JSON.stringify(snapshot)));
 }
 
 export async function createResilientGraphStore(): Promise<GraphStore> {

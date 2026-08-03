@@ -156,6 +156,17 @@ Expected smoke checks:
 If Neo4j is intentionally unavailable, omit `NEO4J_MODE=neo4j`; the API will use
 the deterministic fixture fallback and label the graph accordingly.
 
+Phase 3 impact smoke path:
+
+- On `/graph`, select OGA, CDRA, or a failure scenario and click `Analyze
+  impact`. Confirm bounded documented paths are highlighted while the selected
+  entity's evidence remains visible.
+- Activate a Phase 2 scenario, choose `Scenario-adjusted`, and confirm the
+  result is marked `basis: scenario-simulation`, `source: simulation`, and
+  `isSimulated: true`.
+- Reset the simulation or select a new root and confirm impact highlights and
+  errors clear.
+
 ## Decisions and constraints
 
 - Keep the approved Atmosphere System graph bounded; correctness, provenance,
@@ -186,6 +197,10 @@ the deterministic fixture fallback and label the graph accordingly.
 - 2026-08-03: Phase 2 added an API-owned deterministic simulation engine,
   bounded scenario mutations, and a compact Vite simulation panel with an
   explicitly labeled fixture fallback.
+- 2026-08-03: Phase 3 added the pure bounded impact analyzer, complete scoped
+  graph snapshot access, GraphQL impact analysis, scenario-aware annotations,
+  deterministic regression tests, and React Flow highlighting with an impact
+  summary panel. Phase 4 may consume impact paths for spatial highlighting.
 
 ## Current phase result
 

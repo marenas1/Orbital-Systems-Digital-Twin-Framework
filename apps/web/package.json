@@ -13,6 +13,7 @@
   "dependencies": {
     "@orbital/domain": "workspace:*",
     "@orbital/graph-data": "workspace:*",
+    "@orbital/impact": "workspace:*",
     "@orbital/simulation": "workspace:*",
     "@xyflow/react": "^12.6.0",
     "react": "^19.0.0",
