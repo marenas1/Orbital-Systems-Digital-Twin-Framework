@@ -134,8 +134,9 @@ const NEIGHBORHOOD_QUERIES: Record<number, string> = {
 
 const SYSTEM_SNAPSHOT_QUERY = `
 MATCH (system:Entity {id: $systemId, entityType: "System"})
-MATCH path = (system)-[:RELATES_TO*0..]-(member:Entity)
-WITH collect(DISTINCT member) + [system] AS members
+MATCH path = (system)-[:RELATES_TO*0..100]-(member:Entity)
+WITH system, collect(DISTINCT member) AS collectedMembers
+WITH [system] + collectedMembers AS members
 UNWIND members AS member
 WITH collect(DISTINCT member) AS nodes
 UNWIND nodes AS source

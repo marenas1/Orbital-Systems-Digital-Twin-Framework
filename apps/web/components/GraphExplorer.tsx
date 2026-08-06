@@ -16,6 +16,7 @@ import SimulationPanel from './SimulationPanel';
 import ImpactPanel from './ImpactPanel';
 import type { ImpactAnalysis } from '@orbital/impact';
 import { impactHighlight, isHighlighted } from '../src/impact-highlight';
+import { resolveHotspotByEntity } from '@orbital/station-context';
 
 const API_QUERY = `query AtmosphereSystem($systemId: ID!) {
   systemSnapshot(systemId: $systemId) {
@@ -151,6 +152,9 @@ export default function GraphExplorer() {
             <>
               <p className="mt-4 text-lg font-medium">{selectedNode.name}</p>
               <p className="mt-1 text-xs uppercase text-cyan-300">{selectedNode.entityType}</p>
+              {resolveHotspotByEntity(selectedNode.id) && <a className="mt-3 inline-flex rounded border border-cyan-500/50 px-3 py-2 text-xs text-cyan-200 hover:border-cyan-300" href={`/station?node=${encodeURIComponent(selectedNode.id)}`}>
+                View station context
+              </a>}
               <dl className="mt-6 space-y-4">
                 {selectedNode.evidence.length === 0 ? (
                   <p className="text-sm text-slate-400">No evidence records attached.</p>

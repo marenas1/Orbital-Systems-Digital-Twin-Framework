@@ -78,8 +78,8 @@ Water Recovery remains explicitly out of scope.
 
 ### 6. End-to-end vertical slice
 
-- `[ ]` Load the ISS glTF model in the web app (deferred: no approved/distributable asset is present).
-- `[x]` Add one manually positioned ECLSS hotspot/navigation placeholder.
+- `[x]` Render NASA’s ISS (B) GLB through React Three Fiber with source, attribution, checksum, and rendering metadata recorded in `@orbital/station-context`.
+- `[x]` Add a reviewed Atmosphere System hotspot catalog with stable IDs and illustrative coordinates.
 - `[x]` Make hotspot selection open the graph and preselect the matching entity.
 - `[x]` Verify the complete path from hotspot to evidence panel locally.
 - `[ ]` Record a short demo script or screenshot once the path is stable.
@@ -146,7 +146,8 @@ Expected smoke checks:
 - Open `http://localhost:7474` and log in with `neo4j` / `password`.
 - Query API health: `curl -s http://localhost:4000/graphql -H 'content-type: application/json' --data '{"query":"{ health }"}'`.
 - Open `http://localhost:5173/graph`, select a node, and confirm its evidence appears.
-- Open `http://localhost:5173/station`, follow the hotspot link, and confirm the graph opens with the oxygen generator selected.
+- Open `http://localhost:5173/station`, orbit/zoom the NASA ISS (B) visual model, use the keyboard-accessible hotspot list, and confirm the OGA link opens `/graph?node=component-oxygen-generation-assembly` with evidence selected. Use the ACS/AR filter and reset view controls.
+- If WebGL or the NASA asset is unavailable, confirm the station route shows a clear fallback while the hotspot list and graph links remain usable.
 - On `/graph`, choose a simulation scenario, click `Activate`, then `Start` and
   `Advance`; confirm the simulated data badge, telemetry status, alerts, and
   requirement explanations update. Click `Reset` and confirm time, scenario,
@@ -177,8 +178,11 @@ Phase 3 impact smoke path:
 - Neo4j access stays behind approved backend operations and parameterized Cypher.
 - AI, automated document ingestion, and large-scale simulation are explicitly
   deferred until this vertical slice is working.
-- The ISS glTF model is explicitly deferred until a distributable asset and
-  loader path are approved; `/station` is a navigation placeholder only.
+- The current station asset is NASA’s International Space Station (ISS) (B)
+  visual GLB. Its source, attribution, checksum, scale, scene offset, and
+  coordinate metadata are recorded in `@orbital/station-context`; hotspot
+  coordinates remain illustrative and do not claim engineering-certified
+  hardware locations.
 - `FixtureGraphStore` is a deterministic local fallback. Set `NEO4J_MODE=neo4j`
   to fail startup when Neo4j is unavailable.
 - Vite is the frontend build tool because this MVP is a client-heavy visualization
@@ -201,11 +205,17 @@ Phase 3 impact smoke path:
   graph snapshot access, GraphQL impact analysis, scenario-aware annotations,
   deterministic regression tests, and React Flow highlighting with an impact
   summary panel. Phase 4 may consume impact paths for spatial highlighting.
+- 2026-08-03: Phase 4 replaced the station placeholder with a client-only
+  React Three Fiber project proxy, stable Atmosphere System hotspots, graph and
+  impact navigation, accessible list controls, and explicit asset fallbacks.
+- 2026-08-03: Replaced the Phase 4 proxy with NASA’s ISS (B) GLB, recording the
+  official source, attribution, checksum, rendering scale, and scene offset;
+  imported-model hotspots and orbit controls remain available.
 
 ## Current phase result
 
 `PHASE_GO`: The core bootstrap vertical slice remains implemented and the Phase
 1 Atmosphere System catalog is validated from clean Neo4j through GraphQL to the
-Vite graph/evidence UI. Fixture/live parity and stable domain IDs are verified;
-the glTF model path is intentionally deferred and `/station` remains a hotspot
-contract without claiming a 3D asset exists.
+Vite graph/evidence UI. Phase 4 adds a NASA ISS (B) Three.js visual context;
+hotspots remain illustrative spatial mappings and do not claim certified
+component locations.

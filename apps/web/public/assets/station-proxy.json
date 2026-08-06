@@ -1,0 +1,6 @@
+{
+  "id": "station-context-proxy",
+  "kind": "project-proxy",
+  "description": "Marker file for the project-created low-detail station context. Geometry is generated from primitives in the Vite client.",
+  "notAnIssModel": true
+}

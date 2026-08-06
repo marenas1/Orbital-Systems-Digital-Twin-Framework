@@ -73,7 +73,7 @@ simulation state is explicitly labeled and may be reset or replayed.
 | 1 | Complete the Atmosphere System knowledge base (ACS + AR) | Complete with gate | Bootstrap |
 | 2 | Telemetry and simulation | Complete with gate | Phase 1 |
 | 3 | Impact analysis | Complete with gate | Phase 1, Phase 2 optional for live effects |
-| 4 | 3D station context | Deferred | Bootstrap route contract and approved glTF asset |
+| 4 | 3D station context | Complete with gate (NASA ISS GLB) | Bootstrap route contract; NASA ISS (B) asset registered |
 | 5 | Grounded AI assistant | Not started | Phases 1–3 |
 | 6 | Reviewed document ingestion | Not started | Evidence model and review workflow |
 | 7 | Power and thermal expansion | Future | Stable ECLSS patterns |
@@ -230,6 +230,8 @@ The Phase 4 handoff may consume returned paths for spatial highlighting, but no
 
 ## Phase 4: Add the 3D Station Context
 
+Detailed execution plan: [PHASE_4_3D_STATION_CONTEXT_PLAN.md](PHASE_4_3D_STATION_CONTEXT_PLAN.md).
+
 ### Objective
 
 Replace the hotspot placeholder with a usable spatial entry point into the graph.
@@ -251,13 +253,26 @@ Phase 1 but should not block simulation or impact analysis.
 
 ### Gate
 
-The model loads locally, selecting an ECLSS hotspot opens the corresponding graph
-entity, and missing assets produce a clear fallback instead of a broken view.
+`PHASE_GO` (NASA ISS (B) GLB). The Vite app renders a client-only React Three
+Fiber station context from NASA’s official ISS (B) visual model, with source,
+attribution, checksum, rendering scale/offset, orbit controls, stable ACS/AR
+hotspots, accessible list controls, graph/evidence navigation, and Phase 3
+returned-ID impact highlighting. Asset unavailable/error states preserve hotspot
+and graph navigation. Hotspot coordinates remain illustrative project mappings;
+the model is not engineering-certified geometry.
 
 ### Explicitly out of scope
 
 CAD-level accuracy, live spacecraft pose, command capability, and full ISS module
 coverage.
+
+### Phase 4 validation
+
+- `pnpm typecheck`, `pnpm test`, `pnpm lint`, API build, and web build pass.
+- Station-context schema/catalog and UI fallback tests are deterministic and do
+  not require a GPU.
+- `git diff --check` passes. Browser/WebGL smoke should be run locally at
+  `/station`; the HTML hotspot list remains the non-WebGL fallback.
 
 ---
 
@@ -446,3 +461,12 @@ an unlabeled simulated value, or a change that cannot be traced to its source.
   plan for the approved Atmosphere System graph.
 - 2026-08-03: Drafted the bounded Phase 3 impact-analysis plan for documented
   graph paths and scenario-adjusted annotations.
+- 2026-08-03: Drafted the Phase 4 Three.js station-context plan with asset
+  provenance, stable hotspots, graph navigation, and explicit fallbacks.
+- 2026-08-03: Phase 4 completed with a labeled project-created proxy, shared
+  station-context contracts, accessible React Three Fiber view, deterministic
+  asset/hotspot tests, and graph/evidence/impact navigation. An approved
+  distributable glTF/glb remains a future asset-registration decision.
+- 2026-08-03: Registered NASA’s International Space Station (ISS) (B) GLB as
+  the Phase 4 visual asset with source, attribution, checksum, and manifest
+  rendering conventions; the project proxy remains only as historical metadata.

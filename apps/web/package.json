@@ -8,22 +8,26 @@
     "start": "vite preview",
     "lint": "echo 'Web lint pending'",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx/esm src/simulation.test.ts"
+    "test": "node --import tsx/esm src/simulation.test.ts && node --import tsx/esm src/station.test.ts"
   },
   "dependencies": {
     "@orbital/domain": "workspace:*",
     "@orbital/graph-data": "workspace:*",
     "@orbital/impact": "workspace:*",
+    "@orbital/station-context": "workspace:*",
     "@orbital/simulation": "workspace:*",
+    "@react-three/fiber": "^9.1.2",
     "@xyflow/react": "^12.6.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "three": "^0.175.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.175.0",
     "@vitejs/plugin-react": "^4.4.1",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",
