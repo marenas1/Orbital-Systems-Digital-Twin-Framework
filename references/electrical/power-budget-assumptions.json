@@ -1,0 +1,489 @@
+{
+  "schemaVersion": "1.0",
+  "assumptionsVersion": "1.0",
+  "systemId": "system-electrical-power",
+  "system": "ISS Electrical Power System (EPS)",
+  "status": "simulation-only",
+  "reviewedAt": "2026-08-14",
+  "purpose": "Bounded deterministic inputs for an EPS generation and station power-budget demonstration. These values are project assumptions, not NASA measurements, ISS limits, or live telemetry.",
+  "modelBoundary": {
+    "sourceBacked": [
+      {
+        "id": "eps-current-array-fleet",
+        "entityIds": [
+          "system-electrical-power",
+          "subsystem-eps-generation",
+          "component-eps-legacy-solar-array-wings"
+        ],
+        "sourceClaimIds": [
+          "eps-current-001",
+          "eps-current-004"
+        ],
+        "supportedFields": [
+          "system identity",
+          "generation subsystem boundary",
+          "main solar-panel group identity",
+          "main solar-panel group count"
+        ],
+        "boundaryNote": "The current NASA source set supports the existence and count of the main array fleet at station-level granularity. It does not provide a public live output feed or a certified per-panel rating."
+      },
+      {
+        "id": "eps-current-irosa-fleet",
+        "entityIds": [
+          "system-electrical-power",
+          "subsystem-eps-generation",
+          "component-eps-irosa-augmentation"
+        ],
+        "sourceClaimIds": [
+          "eps-current-002",
+          "eps-current-003",
+          "eps-current-005"
+        ],
+        "supportedFields": [
+          "iROSA augmentation identity",
+          "iROSA group count",
+          "augmentation relationship"
+        ],
+        "boundaryNote": "The current NASA source set supports six iROSA groups and their augmentation relationship to the existing array fleet. It does not provide a public live output feed or an individual iROSA channel assignment."
+      }
+    ],
+    "simulationOnly": [
+      "mainArrayNominalCapacityKw",
+      "irosaNominalCapacityKw",
+      "baselineStationLoadKw",
+      "storage capacity and reserve state",
+      "power-path efficiency",
+      "sunlight/eclipse factors",
+      "availability and fault overlays",
+      "scenario durations and run limits",
+      "all generated power, load, net-power, and storage values"
+    ],
+    "excludedFromActiveModel": [
+      "component-eps-power-channel-model",
+      "component-eps-battery-storage",
+      "component-eps-dcsu",
+      "component-eps-mbsu",
+      "component-eps-rpcm",
+      "historical channel assignments",
+      "undocumented rack or equipment locations",
+      "live ISS EPS telemetry"
+    ]
+  },
+  "assumptions": {
+    "generation": {
+      "mainArrayNominalCapacityKw": {
+        "name": "Main solar-panel nominal capacity",
+        "value": 72,
+        "unit": "kW",
+        "source": "simulation-assumption",
+        "rationale": "Illustrative capacity assigned to the documented eight-panel main fleet so the MVP can calculate generation. It is not a NASA rating, a per-wing measurement, or live telemetry.",
+        "usedBy": [
+          "generation equation",
+          "nominal scenario",
+          "eclipse scenario",
+          "main-array-unavailable scenario"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "exclusiveMinimum": true
+        }
+      },
+      "irosaNominalCapacityKw": {
+        "name": "iROSA solar-panel nominal capacity",
+        "value": 48,
+        "unit": "kW",
+        "source": "simulation-assumption",
+        "rationale": "Illustrative capacity assigned to the documented six-group iROSA augmentation fleet. It is not a NASA rating, an individual-panel measurement, or live telemetry.",
+        "usedBy": [
+          "generation equation",
+          "nominal scenario",
+          "eclipse scenario",
+          "iROSA-unavailable overlay"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "exclusiveMinimum": true
+        }
+      },
+      "sunlitAvailabilityFraction": {
+        "name": "Sunlit array availability fraction",
+        "value": 1,
+        "unit": "fraction",
+        "source": "simulation-assumption",
+        "rationale": "Nominal demonstration mode assumes both documented array groups are available when sunlight is present. This is an operating-mode input, not an ISS availability measurement.",
+        "usedBy": [
+          "nominal scenario",
+          "generation equation"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "load": {
+      "baselineStationLoadKw": {
+        "name": "Baseline station load",
+        "value": 70,
+        "unit": "kW",
+        "source": "simulation-assumption",
+        "rationale": "A bounded station-level demand sink keeps the MVP focused on generation and reserve behavior. No rack, payload, or complete ISS load inventory is asserted.",
+        "usedBy": [
+          "nominal scenario",
+          "eclipse scenario",
+          "main-array-unavailable scenario",
+          "net-power equation"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "exclusiveMinimum": true
+        }
+      },
+      "loadSurgeMultiplier": {
+        "name": "Station load-surge multiplier",
+        "value": 1.25,
+        "unit": "ratio",
+        "source": "simulation-assumption",
+        "rationale": "A bounded 25 percent demand increase provides a deterministic stress scenario without claiming a real station transient or subsystem load profile.",
+        "usedBy": [
+          "load-surge scenario",
+          "scenario impact panel"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 1,
+          "exclusiveMinimum": false
+        }
+      }
+    },
+    "storage": {
+      "nominalCapacityKwh": {
+        "name": "Abstract storage capacity",
+        "value": 100,
+        "unit": "kWh",
+        "source": "simulation-assumption",
+        "rationale": "An abstract reserve bucket makes eclipse and fault behavior visible. It is not the capacity or inventory of any current ISS battery unit.",
+        "usedBy": [
+          "storage reserve equation",
+          "eclipse scenario",
+          "main-array-unavailable scenario",
+          "reset behavior"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "exclusiveMinimum": true
+        }
+      },
+      "initialReservePercent": {
+        "name": "Initial storage reserve",
+        "value": 50,
+        "unit": "%",
+        "source": "simulation-assumption",
+        "rationale": "A midpoint starting reserve gives the demo room to show both charging and depletion. It is not a battery state-of-charge observation.",
+        "usedBy": [
+          "reset behavior",
+          "nominal scenario"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "minimumReservePercent": {
+        "name": "Minimum storage reserve bound",
+        "value": 0,
+        "unit": "%",
+        "source": "simulation-assumption",
+        "rationale": "The simulator clamps the abstract reserve at zero rather than modeling battery damage, cutoff logic, or a certified minimum state of charge.",
+        "usedBy": [
+          "storage clamp"
+        ],
+        "allowZero": true,
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "maximumReservePercent": {
+        "name": "Maximum storage reserve bound",
+        "value": 100,
+        "unit": "%",
+        "source": "simulation-assumption",
+        "rationale": "The simulator clamps the abstract reserve at 100 percent and does not model overcharge behavior or a certified battery limit.",
+        "usedBy": [
+          "storage clamp"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "conversion": {
+      "powerPathEfficiency": {
+        "name": "Generation-to-load power-path efficiency",
+        "value": 0.9,
+        "unit": "fraction",
+        "source": "simulation-assumption",
+        "rationale": "A single fixed loss factor keeps the budget arithmetic transparent. It does not represent a measured ISS conversion, distribution, or battery efficiency.",
+        "usedBy": [
+          "generation equation",
+          "net-power equation",
+          "storage reserve equation"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "exclusiveMinimum": true,
+          "maximum": 1
+        }
+      }
+    },
+    "time": {
+      "timestepSeconds": {
+        "name": "Simulation timestep",
+        "value": 60,
+        "unit": "s",
+        "source": "simulation-assumption",
+        "rationale": "One-minute fixed steps make replay, UI controls, and tests deterministic; this is not the cadence of an ISS telemetry feed.",
+        "usedBy": [
+          "advance command",
+          "storage reserve equation",
+          "time-series display"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "exclusiveMinimum": true
+        }
+      },
+      "maxStepsPerAdvance": {
+        "name": "Maximum steps per advance command",
+        "value": 60,
+        "unit": "steps",
+        "source": "simulation-assumption",
+        "rationale": "A bounded command size prevents an accidental UI request from jumping across an unreviewed time horizon.",
+        "usedBy": [
+          "advance input validation"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "exclusiveMinimum": true
+        }
+      },
+      "maxSimulationDurationSeconds": {
+        "name": "Maximum simulation duration",
+        "value": 3600,
+        "unit": "s",
+        "source": "simulation-assumption",
+        "rationale": "A one-hour demonstration horizon keeps scenario runs bounded and repeatable; it is not an operational planning horizon.",
+        "usedBy": [
+          "simulation clock guard"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "exclusiveMinimum": true
+        }
+      }
+    },
+    "eclipse": {
+      "sunlitFraction": {
+        "name": "Sunlit generation fraction",
+        "value": 1,
+        "unit": "fraction",
+        "source": "simulation-assumption",
+        "rationale": "The nominal sunlit mode exposes the full illustrative capacity before availability and efficiency factors are applied.",
+        "usedBy": [
+          "nominal scenario"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "eclipseFraction": {
+        "name": "Eclipse generation fraction",
+        "value": 0,
+        "unit": "fraction",
+        "source": "simulation-assumption",
+        "rationale": "The bounded eclipse scenario removes direct modeled solar input so the UI can show reserve depletion. Orbital lighting geometry is out of scope.",
+        "usedBy": [
+          "eclipse scenario"
+        ],
+        "allowZero": true,
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "maximumEclipseDurationSeconds": {
+        "name": "Maximum eclipse scenario duration",
+        "value": 2100,
+        "unit": "s",
+        "source": "simulation-assumption",
+        "rationale": "A bounded scenario duration provides a visible reserve response without claiming an orbit-specific ISS eclipse duration.",
+        "usedBy": [
+          "eclipse scenario limit"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "exclusiveMinimum": true
+        }
+      }
+    },
+    "availability": {
+      "nominalAvailabilityFraction": {
+        "name": "Nominal array availability fraction",
+        "value": 1,
+        "unit": "fraction",
+        "source": "simulation-assumption",
+        "rationale": "Nominal mode treats both documented array groups as available; the value is a scenario input, not a current hardware status.",
+        "usedBy": [
+          "nominal scenario"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "unavailableArrayFraction": {
+        "name": "Unavailable array availability fraction",
+        "value": 0,
+        "unit": "fraction",
+        "source": "simulation-assumption",
+        "rationale": "The array-unavailable scenario sets the affected fleet contribution to zero to demonstrate impact; it does not assert a real failure or recovery procedure.",
+        "usedBy": [
+          "main-array-unavailable scenario",
+          "iROSA-unavailable overlay"
+        ],
+        "allowZero": true,
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "status": {
+      "warningReservePercent": {
+        "name": "Warning reserve display threshold",
+        "value": 25,
+        "unit": "%",
+        "source": "simulation-assumption",
+        "rationale": "Illustrative UI status band for showing a low abstract reserve before the critical display band. It is not a battery limit, alarm threshold, or ISS operating constraint.",
+        "usedBy": [
+          "status transition"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "criticalReservePercent": {
+        "name": "Critical reserve display threshold",
+        "value": 10,
+        "unit": "%",
+        "source": "simulation-assumption",
+        "rationale": "Illustrative UI status band for showing a critically low abstract reserve. It is not a battery cutoff, safety limit, or ISS operating constraint.",
+        "usedBy": [
+          "status transition"
+        ],
+        "constraints": {
+          "finite": true,
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "id": "scenario-eps-power-budget-nominal",
+      "name": "Nominal sunlit operation",
+      "description": "Both documented array groups are available in the sunlit mode and the station uses the baseline modeled load.",
+      "overlayAssumptionIds": [
+        "generation.sunlitAvailabilityFraction",
+        "load.baselineStationLoadKw",
+        "eclipse.sunlitFraction",
+        "availability.nominalAvailabilityFraction"
+      ],
+      "limitAssumptionIds": [
+        "time.maxSimulationDurationSeconds"
+      ]
+    },
+    {
+      "id": "scenario-eps-power-budget-eclipse",
+      "name": "Eclipse",
+      "description": "Direct modeled solar input is removed for a bounded interval so the abstract storage reserve responds to the baseline load.",
+      "overlayAssumptionIds": [
+        "load.baselineStationLoadKw",
+        "eclipse.eclipseFraction",
+        "eclipse.maximumEclipseDurationSeconds",
+        "availability.nominalAvailabilityFraction"
+      ],
+      "limitAssumptionIds": [
+        "time.maxSimulationDurationSeconds",
+        "eclipse.maximumEclipseDurationSeconds"
+      ]
+    },
+    {
+      "id": "scenario-eps-power-budget-main-array-unavailable",
+      "name": "Main solar-panel group unavailable",
+      "description": "The main Solar Panels (8) contribution is removed while iROSA generation remains available in the sunlit mode.",
+      "overlayAssumptionIds": [
+        "load.baselineStationLoadKw",
+        "eclipse.sunlitFraction",
+        "availability.unavailableArrayFraction",
+        "availability.nominalAvailabilityFraction"
+      ],
+      "affectedEntityIds": [
+        "component-eps-legacy-solar-array-wings"
+      ],
+      "limitAssumptionIds": [
+        "time.maxSimulationDurationSeconds"
+      ]
+    },
+    {
+      "id": "scenario-eps-power-budget-load-surge",
+      "name": "Station load surge",
+      "description": "The baseline modeled station load is multiplied for a bounded stress case while both array groups remain available.",
+      "overlayAssumptionIds": [
+        "load.baselineStationLoadKw",
+        "load.loadSurgeMultiplier",
+        "eclipse.sunlitFraction",
+        "availability.nominalAvailabilityFraction"
+      ],
+      "limitAssumptionIds": [
+        "time.maxSimulationDurationSeconds"
+      ]
+    }
+  ],
+  "equations": {
+    "mainOutputKw": "mainArrayNominalCapacityKw * sunlightFraction * mainAvailabilityFraction * powerPathEfficiency",
+    "irosaOutputKw": "irosaNominalCapacityKw * sunlightFraction * irosaAvailabilityFraction * powerPathEfficiency",
+    "totalGenerationKw": "mainOutputKw + irosaOutputKw",
+    "netPowerKw": "totalGenerationKw - stationLoadKw",
+    "storageReservePercent": "clamp(previousReservePercent + (netPowerKw * timestepSeconds * 100) / (secondsPerHour * nominalCapacityKwh), minimumReservePercent, maximumReservePercent)"
+  },
+  "provenancePolicy": {
+    "sourceBackedFacts": "Use only the sourceClaimIds and entity fields listed in modelBoundary.sourceBacked for current EPS identity, count, and augmentation context.",
+    "simulatedOperationalValues": "Every generated power, load, net-power, reserve, scenario, and time-series value must carry source: simulation and isSimulated: true.",
+    "historicalBoundary": "Historical EPS channel, battery, PMAD, and rack context remains auditable evidence but is not an input to this active power-budget model.",
+    "calibration": "No value in this file is a NASA measurement, certified ISS limit, current hardware rating, or live telemetry value."
+  }
+}

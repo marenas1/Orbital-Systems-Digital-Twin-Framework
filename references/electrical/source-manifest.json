@@ -1,0 +1,127 @@
+{
+  "manifestVersion": "1.0",
+  "system": "ISS Electrical Power System (EPS)",
+  "scope": {
+    "currentPostIROSA": [
+      "Legacy Solar Array Wings and iROSA augmentation context",
+      "Publicly documented array/channel counts and power-augmentation narrative",
+      "Current station assembly and truss context at the source's stated granularity"
+    ],
+    "historicalEPSArchitecture": [
+      "Generation, storage, power management, and distribution concepts",
+      "DCSU, MBSU, RPCM, SAW, and battery terminology where the locator supports it",
+      "Historical power-channel and battery-replacement context"
+    ],
+    "excluded": [
+      "Live ISS telemetry or command/control",
+      "Unnamed rack or equipment locations",
+      "A complete certified electrical network model",
+      "Claims that merge historical architecture into the current post-iROSA state"
+    ]
+  },
+  "sourcePolicy": {
+    "approvedUrls": "The seven URLs below are the approved initial source set from PHASE_5_EPS_IMPLEMENTATION_PLAN.md.",
+    "dateRule": "Use a source page or document publication/update date when verified; use the literal value unknown when it is not yet verified.",
+    "locatorRule": "A source listed here is not evidence for every statement in the source. A candidate claim must name a page, section, figure, table, or image locator.",
+    "applicabilityRule": "Current means current post-iROSA context supported by a current source. Historical means architecture, transition, or cross-check context that must not be displayed as current hardware without a separate current source.",
+    "truthRule": "Candidate claims use documented only when directly supported by the named locator; inferred, simulated, and illustrative records require an explanation and are not direct source facts."
+  },
+  "applicabilityPartitions": {
+    "currentPostIROSA": [
+      "nasa-iss-assembly-elements",
+      "nasa-new-solar-arrays",
+      "nasa-rosa-impact-story"
+    ],
+    "historicalEPSArchitecture": [
+      "nasa-iss-reference-guide-eps",
+      "nasa-li-ion-battery-status",
+      "nasa-eps-model-validation",
+      "iss-elements-guide-secondary"
+    ]
+  },
+  "sources": [
+    {
+      "id": "nasa-iss-assembly-elements",
+      "title": "NASA ISS Assembly Elements",
+      "url": "https://www.nasa.gov/international-space-station/international-space-station-assembly-elements/",
+      "authority": "NASA",
+      "publicationDate": "unknown",
+      "updateDate": "2026-04-23",
+      "applicability": "current",
+      "status": "approved-initial-source",
+      "reviewAction": "Extract only current station-element, truss, and iROSA context at the page's stated granularity; do not infer equipment-level locations."
+    },
+    {
+      "id": "nasa-new-solar-arrays",
+      "title": "New Solar Arrays to Power NASA's International Space Station Research",
+      "url": "https://www.nasa.gov/missions/station/new-solar-arrays-to-power-nasas-international-space-station-research/",
+      "authority": "NASA",
+      "publicationDate": "2021-01-11",
+      "updateDate": "2025-05-05",
+      "applicability": "current",
+      "status": "approved-initial-source",
+      "reviewAction": "Extract the post-iROSA array counts, channel/augmentation narrative, and explicitly stated power figures with a page-section locator; keep all values source-dated."
+    },
+    {
+      "id": "nasa-rosa-impact-story",
+      "title": "Roll-Out Solar Arrays Impact Story",
+      "url": "https://www.nasa.gov/directorates/stmd/impact-story-roll-out-solar-arrays/",
+      "authority": "NASA Science, Technology, Mission Directorate",
+      "publicationDate": "2022-03-31",
+      "updateDate": "2026-06-22",
+      "applicability": "current",
+      "status": "approved-initial-source",
+      "reviewAction": "Use as current-context corroboration for ROSA technology, P-6 context, installation, and augmentation; do not treat its narrative as a complete EPS schematic."
+    },
+    {
+      "id": "nasa-iss-reference-guide-eps",
+      "title": "NASA ISS Reference Guide EPS Section",
+      "url": "https://www.nasa.gov/wp-content/uploads/2022/06/508318main_iss_ref_guide_nov2010.pdf?emrc=48126c",
+      "authority": "NASA",
+      "publicationDate": "unknown",
+      "updateDate": "unknown",
+      "applicability": "historical",
+      "status": "approved-historical-source",
+      "reviewAction": "Accepted at the named EPS section locator for the bounded architecture vocabulary; retain historical applicability and never relabel it as current post-iROSA hardware. Exact page indexing is a future document-ingestion improvement, not a current-state claim."
+    },
+    {
+      "id": "nasa-li-ion-battery-status",
+      "title": "NASA ISS Lithium-Ion Battery Status",
+      "url": "https://ntrs.nasa.gov/citations/20200000004",
+      "authority": "NASA Technical Reports Server",
+      "publicationDate": "2019-11-19",
+      "updateDate": "unknown",
+      "applicability": "historical",
+      "status": "approved-historical-source",
+      "reviewAction": "Accepted from the NTRS abstract/status locator for dated Ni-H2-to-Li-ion transition context; do not use it alone to assert live battery inventory or telemetry."
+    },
+    {
+      "id": "nasa-eps-model-validation",
+      "title": "NASA EPS Performance-Model Validation",
+      "url": "https://ntrs.nasa.gov/citations/20020070612",
+      "authority": "NASA Technical Reports Server",
+      "publicationDate": "2002-07-01",
+      "updateDate": "unknown",
+      "applicability": "historical",
+      "status": "approved-historical-source",
+      "reviewAction": "Accepted from the NTRS abstract/model locator for dated power-channel topology and validation context; do not infer current station topology."
+    },
+    {
+      "id": "iss-elements-guide-secondary",
+      "title": "ISS International Space Station Elements Guide",
+      "url": "https://nss.org/wp-content/uploads/2017/07/ISS-International-Space-Station-03-Elements.pdf",
+      "authority": "National Space Society (secondary guide)",
+      "publicationDate": "unknown",
+      "updateDate": "unknown",
+      "applicability": "historical",
+      "status": "approved-secondary-source",
+      "reviewAction": "Use only as a historical module/rack cross-check after NASA primary-source review; it cannot establish current EPS component locations or ratings."
+    }
+  ],
+  "review": {
+    "reviewStatus": "intake-approved",
+    "reviewedBy": "project-owner",
+    "reviewedAt": "2026-08-14",
+    "nextAction": "Create candidate claims with locators, then promote only reviewed claims into the EPS graph in Phase 1."
+  }
+}

@@ -8,8 +8,10 @@ simulation state.
 ## Traversal policy
 
 Only outgoing `SUPPLIES`, `CONNECTS_TO`, `DEPENDS_ON`, `HAS_REQUIREMENT`, and
-`HAS_TELEMETRY` relationships are downstream impact edges. `CONTAINS`,
-`MONITORS`, and `HAS_FAILURE_MODE` are context relationships. A failure root
+`HAS_TELEMETRY` relationships are downstream Atmosphere impact edges. EPS also
+allows the reviewed `GENERATES`, `ROUTES_THROUGH`, `DISTRIBUTES_TO`, `POWERS`,
+and `CHARGES` power-flow relationships. `CONTAINS`, `MONITORS`, and
+`HAS_FAILURE_MODE` remain context relationships. A failure root
 must resolve through exactly one incoming `HAS_FAILURE_MODE` edge to its linked
 component; that context edge is reported in the explanation and is not counted
 as downstream depth.
@@ -44,6 +46,13 @@ isSimulated: true
 
 The output is explanatory, not a safety certification, mitigation
 recommendation, or flight-control command.
+
+For EPS, scenario paths are bounded to the reviewed `GENERATES`,
+`ROUTES_THROUGH`, `DISTRIBUTES_TO`, `POWERS`, and `CHARGES` relationships. The
+analyzer does not create a missing current channel or rack load. The EPS gate
+and claim dispositions are recorded in
+[`PHASE_5_EPS_GATE.md`](../../PHASE_5_EPS_GATE.md) and
+[`references/electrical/phase-5-claim-audit.md`](../../references/electrical/phase-5-claim-audit.md).
 
 ## Reproduce locally
 

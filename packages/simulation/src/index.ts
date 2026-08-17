@@ -10,9 +10,10 @@ import {
   TelemetrySample,
 } from '@orbital/domain';
 import type { GraphNode, GraphSnapshot } from '@orbital/domain';
-import { eclssSeedGraph } from '@orbital/graph-data';
+import { eclssSeedGraph, epsSeedGraph, EPS_SYSTEM_ID } from '@orbital/graph-data';
 
 export const ATMOSPHERE_SYSTEM_ID = 'system-atmosphere';
+export { EPS_SYSTEM_ID };
 export const DEFAULT_STEP_SECONDS = 60;
 export const MAX_ADVANCE_STEPS = 60;
 export const MAX_SIMULATION_TIME_SECONDS = 3600;
@@ -144,6 +145,82 @@ export const simulationScenarios: ScenarioDefinition[] = [
   }),
 ];
 
+/** EPS telemetry IDs are intentionally kept separate from the atmosphere
+ * catalog. Their ranges are bounded simulation assumptions derived from the
+ * source-backed architecture metadata; they are not ISS telemetry limits. */
+export const EPS_TELEMETRY = {
+  arrayOutput: 'telemetry-eps-array-output',
+  channelCurrent: 'telemetry-eps-channel-current',
+  batterySoc: 'telemetry-eps-battery-state-of-charge',
+  busVoltage: 'telemetry-eps-bus-voltage',
+} as const;
+
+export const EPS_REQUIREMENTS = {
+  architecture: 'requirement-eps-architecture-boundary',
+  applicability: 'requirement-eps-applicability-filter',
+  batteryTransition: 'requirement-eps-battery-transition',
+} as const;
+
+export const epsSimulationThresholds: SimulationThreshold[] = [
+  threshold(EPS_TELEMETRY.arrayOutput, { min: 30 }, { min: 10 }, 'simulation-assumption', 'Illustrative output-availability bounds for deterministic EPS demonstration.', EPS_REQUIREMENTS.architecture),
+  threshold(EPS_TELEMETRY.channelCurrent, { min: 30 }, { min: 10 }, 'simulation-assumption', 'Illustrative channel-current bounds derived from the reviewed historical channel model; no certified electrical limit is claimed.', EPS_REQUIREMENTS.architecture),
+  threshold(EPS_TELEMETRY.batterySoc, { min: 30 }, { min: 15 }, 'simulation-assumption', 'Illustrative storage state-of-charge boundary for deterministic scenario testing; no live battery inventory is asserted.', EPS_REQUIREMENTS.batteryTransition),
+  threshold(EPS_TELEMETRY.busVoltage, { min: 110, max: 130 }, { min: 105, max: 135 }, 'simulation-assumption', 'Illustrative bus-voltage bounds for a bounded PMAD path; this is not certified electrical analysis.', EPS_REQUIREMENTS.architecture),
+];
+
+export const epsSimulationScenarios: ScenarioDefinition[] = [
+  ScenarioDefinition.parse({
+    id: 'scenario-eps-power-channel-unavailable',
+    name: 'Simulated EPS power channel unavailable',
+    failureScenarioId: 'failure-eps-power-channel-unavailable',
+    description: 'A bounded deterministic overlay that makes one modeled generation channel unavailable while preserving only reviewed EPS graph paths.',
+    durationSeconds: 600,
+    effects: [
+      { channelId: EPS_TELEMETRY.channelCurrent, mode: 'step', stepValue: 0 },
+      { channelId: EPS_TELEMETRY.arrayOutput, mode: 'ramp', startValue: 60, endValue: 20, afterSeconds: 60 },
+    ],
+    expectedAlertIds: [
+      expectedAlert('scenario-eps-power-channel-unavailable', EPS_TELEMETRY.channelCurrent, 'critical'),
+      expectedAlert('scenario-eps-power-channel-unavailable', EPS_TELEMETRY.arrayOutput, 'warning'),
+      expectedAlert('scenario-eps-power-channel-unavailable', EPS_TELEMETRY.arrayOutput, 'critical'),
+    ],
+    expectedRequirementIds: [EPS_REQUIREMENTS.architecture],
+  }),
+  ScenarioDefinition.parse({
+    id: 'scenario-eps-battery-storage-unavailable',
+    name: 'Simulated EPS battery storage unavailable',
+    failureScenarioId: 'failure-eps-battery-storage-unavailable',
+    description: 'A bounded deterministic overlay that drives modeled battery state of charge to its storage-unavailable boundary.',
+    durationSeconds: 600,
+    effects: [
+      { channelId: EPS_TELEMETRY.batterySoc, mode: 'step', stepValue: 0 },
+      { channelId: EPS_TELEMETRY.busVoltage, mode: 'ramp', startValue: 120, endValue: 108, afterSeconds: 60 },
+    ],
+    expectedAlertIds: [
+      expectedAlert('scenario-eps-battery-storage-unavailable', EPS_TELEMETRY.batterySoc, 'critical'),
+      expectedAlert('scenario-eps-battery-storage-unavailable', EPS_TELEMETRY.busVoltage, 'warning'),
+    ],
+    expectedRequirementIds: [EPS_REQUIREMENTS.batteryTransition],
+  }),
+  ScenarioDefinition.parse({
+    id: 'scenario-eps-distribution-unit-unavailable',
+    name: 'Simulated EPS distribution unit unavailable',
+    failureScenarioId: 'failure-eps-distribution-unit-unavailable',
+    description: 'A bounded deterministic overlay that interrupts the modeled DCSU/MBSU/RPCM path to the abstract station load.',
+    durationSeconds: 600,
+    effects: [
+      { channelId: EPS_TELEMETRY.busVoltage, mode: 'step', stepValue: 0 },
+      { channelId: EPS_TELEMETRY.channelCurrent, mode: 'ramp', startValue: 100, endValue: 0, afterSeconds: 60 },
+    ],
+    expectedAlertIds: [
+      expectedAlert('scenario-eps-distribution-unit-unavailable', EPS_TELEMETRY.busVoltage, 'critical'),
+      expectedAlert('scenario-eps-distribution-unit-unavailable', EPS_TELEMETRY.channelCurrent, 'warning'),
+      expectedAlert('scenario-eps-distribution-unit-unavailable', EPS_TELEMETRY.channelCurrent, 'critical'),
+    ],
+    expectedRequirementIds: [EPS_REQUIREMENTS.architecture],
+  }),
+];
+
 function telemetryDefinition(node: GraphNode): SimulationTelemetryDefinition {
   const range = node.properties.nominalRange;
   return SimulationTelemetryDefinition.parse({
@@ -152,6 +229,8 @@ function telemetryDefinition(node: GraphNode): SimulationTelemetryDefinition {
     unit: node.properties.unit,
     nominalRange: range,
     role: simulationChannelRoles[node.id] ?? 'nominal',
+    basis: typeof node.properties.rangeBasis === 'string' ? node.properties.rangeBasis : 'simulation-assumption',
+    explanation: typeof node.properties.truthExplanation === 'string' ? node.properties.truthExplanation : 'Deterministic simulation range; not live ISS telemetry.',
   });
 }
 
@@ -183,6 +262,31 @@ export function createSimulationDefinition(graph: GraphSnapshot = eclssSeedGraph
 }
 
 export const defaultSimulationDefinition = createSimulationDefinition();
+
+/** Build the EPS definition from the reviewed EPS fixture. */
+export function createEpsSimulationDefinition(graph: GraphSnapshot = epsSeedGraph): SimulationDefinition {
+  const telemetryNodes = graph.nodes.filter((node) => node.entityType === 'TelemetryChannel');
+  const graphIds = new Set(graph.nodes.map((node) => node.id));
+  if (telemetryNodes.some((node) => node.properties.isSimulated !== true)) throw new Error('EPS simulation requires every telemetry channel to be marked isSimulated');
+  const telemetryDefinitions = telemetryNodes.map(telemetryDefinition);
+  if (telemetryDefinitions.length !== 4) throw new Error(`EPS simulation requires exactly 4 telemetry channels (found ${telemetryDefinitions.length})`);
+  const definition = SimulationDefinition.parse({
+    systemId: EPS_SYSTEM_ID,
+    telemetryDefinitions,
+    thresholds: epsSimulationThresholds,
+    requirementIds: Object.values(EPS_REQUIREMENTS),
+    scenarios: epsSimulationScenarios,
+    stepSeconds: DEFAULT_STEP_SECONDS,
+    maxAdvanceSteps: MAX_ADVANCE_STEPS,
+    maxSimulationTimeSeconds: MAX_SIMULATION_TIME_SECONDS,
+  });
+  for (const requirementId of definition.requirementIds) if (!graphIds.has(requirementId)) throw new Error(`EPS simulation requirement references unknown graph node ${requirementId}`);
+  for (const scenario of definition.scenarios) if (!graphIds.has(scenario.failureScenarioId)) throw new Error(`EPS simulation scenario references unknown failure node ${scenario.failureScenarioId}`);
+  validateSimulationDefinition(definition);
+  return definition;
+}
+
+export const defaultEpsSimulationDefinition = createEpsSimulationDefinition();
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -285,7 +389,11 @@ function deriveRuntime(
       simulationTimeSeconds: time,
       scenarioId: scenario?.id ?? null,
       status,
-      source: 'simulation',
+      basis: channel.basis,
+      explanation: scenario
+        ? `${channel.explanation} Scenario ${scenario.id} applies a bounded ${scenario.effects.find((item) => item.channelId === channel.channelId)?.mode ?? 'overlay'} effect; result is not live ISS telemetry.`
+        : `${channel.explanation} Result is deterministic and not live ISS telemetry.`,
+      source: channel.source,
       isSimulated: true,
     };
   });
@@ -317,6 +425,8 @@ export class SimulationEngine {
       samples: runtime.samples,
       alerts: [],
       evaluations: [],
+      basis: 'simulation-assumption',
+      explanation: 'Deterministic simulation state; not live ISS telemetry.',
       source: 'simulation',
       isSimulated: true,
     });
@@ -354,10 +464,18 @@ export class SimulationEngine {
       activeScenarioId: scenario.id,
       scenario,
       ...runtime,
+      basis: 'simulation-assumption',
+      explanation: 'Deterministic simulation state; not live ISS telemetry.',
       source: 'simulation',
       isSimulated: true,
     });
     return this.getState();
+  }
+
+  /** Short command alias used by system workbenches; the API retains the
+   * explicit `activateFailureScenario` mutation name for compatibility. */
+  activate(scenarioId: string): SimulationState {
+    return this.activateScenario(scenarioId);
   }
 
   advance(steps = 1): SimulationState {
@@ -399,3 +517,8 @@ export function getScenarioDefinitions(definition: SimulationDefinition = defaul
 export function getThresholdForChannel(channelId: string, definition: SimulationDefinition = defaultSimulationDefinition): SimulationThreshold | undefined {
   return definition.thresholds.find((item) => item.channelId === channelId);
 }
+
+// The focused EPS generation/power-budget engine is intentionally separate
+// from the legacy channel-oriented SimulationEngine above.  Re-exporting it
+// here keeps the package entrypoint stable for API and web consumers.
+export * from './power-budget.js';

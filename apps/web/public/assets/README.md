@@ -6,7 +6,8 @@ telemetry data.
 
 | Local asset | Origin and attribution | Retrieved | SHA-256 |
 | --- | --- | --- | --- |
-| `station/iss-stationary.glb` | [NASA Solar System Exploration viewer 2378](https://solarsystem.nasa.gov/gltf_embed/2378/), direct asset named `ISS_stationary.glb`; NASA/JPL viewer asset | 2026-08-04 | `26dba905b4b7555edbcb0c5f5a61b5c18659f5166076ab27dbb0e64025759fca` |
+| `station/iss-igoal.glb` | [NASA/JSC IGOAL ISS (D) model](https://science.nasa.gov/3d-resources/international-space-station-iss-d-igoal/); official NASA 3D Resources GLB with updated iROSA geometry | 2026-08-14 | `3b03742fb55f2a495c4a72aaa2cb175aaeff5ee38f4f42b95f92083e30a464ef` |
+| `station/iss-stationary.glb` | [NASA Solar System Exploration viewer 2378](https://solarsystem.nasa.gov/gltf_embed/2378/), direct asset named `ISS_stationary.glb`; retained legacy fallback | 2026-08-04 | `26dba905b4b7555edbcb0c5f5a61b5c18659f5166076ab27dbb0e64025759fca` |
 | `station/jpl-gltf-lighting-env-map-generic.png` | NASA/JPL environment image referenced by the same NASA viewer | 2026-08-04 | `347db1b64cebe7b2591fe416d131224ffe88b90c849b413f8e14d03140781718` |
 | `station/iss-b.glb` | [NASA ISS (B) model page](https://science.nasa.gov/3d-resources/international-space-station-iss-b/), NASA / Michael D. Carbajal; retained fallback, not loaded by the current route | 2026-08-03 | `2ba4427413b0dd89a33d2acaf962dea8a96a3b1d8dceda05cc7aad547ffd3d16` |
 
@@ -32,9 +33,18 @@ Update the files and this note together when upgrading Three.js.
 by the current route. Hotspot positions, subsystem colors, and impact markers
 are project presentation assumptions maintained in
 `packages/station-context/src/index.ts`; the NASA source supports the visual
-model, not those spatial coordinates or graph relationships.
+model, not those spatial coordinates or graph relationships. The active route
+uses the NASA IGOAL model; the older viewer asset remains only for rollback.
 
 NASA usage and attribution should follow the [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/).
 Future assets may be added only after source, license, attribution, retrieval
 date, SHA-256, scale, and coordinate conventions are recorded in the
 `@orbital/station-context` manifest.
+
+## Loading behavior
+
+On the home, graph, and EPS workbench routes, the web app starts an idle-time
+preload of the approved IGOAL GLB so navigation to `/station` can reuse the
+React Three Fiber cache. The preload is skipped when the browser reports
+Save-Data or a 2G/slow-2G connection. The station route itself loads the same
+URL directly through the shared Draco-configured loader.

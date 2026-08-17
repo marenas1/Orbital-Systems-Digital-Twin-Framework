@@ -13,6 +13,7 @@ import type {
 import { z } from 'zod';
 
 export const ATMOSPHERE_SYSTEM_ID = 'system-atmosphere';
+export const EPS_SYSTEM_ID = 'system-electrical-power';
 export const DEFAULT_IMPACT_DEPTH = 3;
 export const DEFAULT_IMPACT_PATHS = 100;
 export const IMPACT_DEPTH_RANGE = { min: 1, max: 3 } as const;
@@ -24,6 +25,13 @@ export const IMPACT_TRAVERSAL_RELATIONSHIPS = [
   'DEPENDS_ON',
   'HAS_REQUIREMENT',
   'HAS_TELEMETRY',
+  // EPS-only reviewed power-flow relationships. These are explicit rather
+  // than a generic graph walk so scenarios cannot invent electrical edges.
+  'GENERATES',
+  'ROUTES_THROUGH',
+  'DISTRIBUTES_TO',
+  'POWERS',
+  'CHARGES',
 ] as const satisfies readonly RelationshipType[];
 export type ImpactTraversalRelationship = (typeof IMPACT_TRAVERSAL_RELATIONSHIPS)[number];
 const traversalSet = new Set<string>(IMPACT_TRAVERSAL_RELATIONSHIPS);
@@ -48,7 +56,7 @@ export const ImpactAnalysisInput = z.object({
   maxDepth: BoundedDepth,
   maxPaths: BoundedPaths,
 }).superRefine((input, context) => {
-  if (input.systemId !== ATMOSPHERE_SYSTEM_ID) context.addIssue({ code: z.ZodIssueCode.custom, path: ['systemId'], message: `only ${ATMOSPHERE_SYSTEM_ID} is approved` });
+  if (input.systemId !== ATMOSPHERE_SYSTEM_ID && input.systemId !== EPS_SYSTEM_ID) context.addIssue({ code: z.ZodIssueCode.custom, path: ['systemId'], message: `only ${ATMOSPHERE_SYSTEM_ID} and ${EPS_SYSTEM_ID} are approved` });
   if (input.mode === 'scenario-simulation' && !input.scenarioId) context.addIssue({ code: z.ZodIssueCode.custom, path: ['scenarioId'], message: 'scenarioId is required for scenario-simulation mode' });
   if (input.mode === 'documented-graph' && input.scenarioId) context.addIssue({ code: z.ZodIssueCode.custom, path: ['scenarioId'], message: 'scenarioId is only valid for scenario-simulation mode' });
 });

@@ -1,11 +1,12 @@
 import { strict as assert } from 'node:assert';
-import { eclssSeedGraph } from '@orbital/graph-data';
-import { SimulationEngine } from '@orbital/simulation';
+import { eclssSeedGraph, epsSeedGraph } from '@orbital/graph-data';
+import { SimulationEngine, defaultEpsSimulationDefinition } from '@orbital/simulation';
 import {
   ATMOSPHERE_SYSTEM_ID,
   ImpactAnalysis,
   ImpactAnalysisInput,
   analyzeImpact,
+  EPS_SYSTEM_ID,
 } from './index.ts';
 
 const base = { systemId: ATMOSPHERE_SYSTEM_ID, rootId: 'component-oxygen-generation-assembly', mode: 'documented-graph' as const };
@@ -65,3 +66,25 @@ analyzeImpact({ input: { ...base, mode: 'scenario-simulation', scenarioId: 'scen
 assert.equal(JSON.stringify(eclssSeedGraph), graphBefore);
 assert.equal(JSON.stringify(engine.getState()), stateBefore);
 assert.throws(() => analyzeImpact({ input: { ...base, mode: 'scenario-simulation', scenarioId: 'scenario-oga-shutdown' }, snapshot: eclssSeedGraph, simulationState: new SimulationEngine().getState(), scenarios: engine.definition.scenarios }), /not active/);
+
+const epsBase = { systemId: EPS_SYSTEM_ID, rootId: 'component-eps-power-channel-model', mode: 'documented-graph' as const, maxDepth: 3, maxPaths: 100 };
+const epsDocumented = analyzeImpact({ input: epsBase, snapshot: epsSeedGraph });
+assert.equal(epsDocumented.source, 'graph');
+assert.equal(epsDocumented.isSimulated, false);
+assert.ok(epsDocumented.paths.some((path) => path.terminalNodeId === 'component-eps-rpcm'));
+assert.ok(epsDocumented.paths.every((path) => path.relationships.every((relationship) => ['GENERATES', 'ROUTES_THROUGH', 'DISTRIBUTES_TO', 'POWERS', 'CHARGES', 'HAS_REQUIREMENT', 'HAS_TELEMETRY', 'SUPPLIES', 'CONNECTS_TO', 'DEPENDS_ON'].includes(relationship))));
+
+const epsEngine = new SimulationEngine(defaultEpsSimulationDefinition);
+const epsScenarioState = epsEngine.activateScenario('scenario-eps-distribution-unit-unavailable');
+const epsScenario = analyzeImpact({
+  input: { ...epsBase, mode: 'scenario-simulation', scenarioId: 'scenario-eps-distribution-unit-unavailable' },
+  snapshot: epsSeedGraph,
+  simulationState: epsScenarioState,
+  scenario: epsScenarioState.scenario,
+  scenarios: epsEngine.definition.scenarios,
+});
+assert.equal(epsScenario.source, 'simulation');
+assert.equal(epsScenario.isSimulated, true);
+assert.ok(epsScenario.paths.some((path) => path.isScenarioAffected));
+assert.ok(epsScenario.affectedTelemetryChannelIds.includes('telemetry-eps-bus-voltage'));
+assert.ok(epsScenario.explanation.includes('documented graph relationships'));

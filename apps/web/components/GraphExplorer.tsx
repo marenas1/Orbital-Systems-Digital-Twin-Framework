@@ -11,21 +11,30 @@ import {
 import '@xyflow/react/dist/style.css';
 import type { GraphSnapshot } from '@orbital/domain';
 import type { SimulationState } from '@orbital/domain';
-import { eclssSeedGraph } from '@orbital/graph-data';
+import { eclssSeedGraph, epsSeedGraph, filterEpsGraph, EPS_SYSTEM_ID } from '@orbital/graph-data';
 import SimulationPanel from './SimulationPanel';
+import PowerBudgetPanel from './PowerBudgetPanel';
 import ImpactPanel from './ImpactPanel';
 import type { ImpactAnalysis } from '@orbital/impact';
 import { impactHighlight, isHighlighted } from '../src/impact-highlight';
-import { resolveHotspotByEntity } from '@orbital/station-context';
+import { resolveHotspotByEntity, currentPowerLandmarkCatalog, stationHotspotCatalog } from '@orbital/station-context';
 
-const API_QUERY = `query AtmosphereSystem($systemId: ID!) {
-  systemSnapshot(systemId: $systemId) {
-    nodes { id label name entityType evidence { id title kind level source uri locator excerpt retrievedAt } properties }
-    edges { id source target relationship label evidence { id title kind level source uri locator excerpt retrievedAt } properties }
+const API_QUERY = `query SystemGraph($systemId: ID!, $applicability: String!) {
+  systemSnapshot(systemId: $systemId, applicability: $applicability) {
+    nodes { id label name entityType truthClass applicability evidence { id title kind level source uri locator excerpt retrievedAt } properties }
+    edges { id source target relationship label truthClass applicability evidence { id title kind level source uri locator excerpt retrievedAt } properties }
   }
 }`;
 
-export default function GraphExplorer() {
+type GraphExplorerProps = { initialSystemId?: string };
+type Applicability = 'current' | 'historical' | 'configuration-limited' | 'all';
+
+export default function GraphExplorer({ initialSystemId = 'system-atmosphere' }: GraphExplorerProps = {}) {
+  const [systemId, setSystemId] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get('system');
+    return requested === EPS_SYSTEM_ID || requested === 'system-atmosphere' ? requested : initialSystemId;
+  });
+  const [applicability, setApplicability] = useState<Applicability>('current');
   const [snapshot, setSnapshot] = useState<GraphSnapshot | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -36,17 +45,25 @@ export default function GraphExplorer() {
   const [simulationState, setSimulationState] = useState<SimulationState | null>(null);
   const [simulationSource, setSimulationSource] = useState<'api' | 'fixture'>('api');
   const highlight = useMemo(() => impactHighlight(impact), [impact]);
+  const isEps = systemId === EPS_SYSTEM_ID;
+  const fallbackGraph = useMemo(() => (isEps ? filterEpsGraph({ applicability, graph: epsSeedGraph }) : eclssSeedGraph), [applicability, isEps]);
+  const landmarkCatalog = isEps ? currentPowerLandmarkCatalog : stationHotspotCatalog;
 
   useEffect(() => {
     const initialId = new URLSearchParams(window.location.search).get('node');
-    setSelectedId(initialId ?? 'component-oxygen-generation-assembly');
+    setSelectedId(initialId ?? (isEps ? 'component-eps-legacy-solar-array-wings' : 'component-oxygen-generation-assembly'));
+    setSimulationState(null);
+    setImpact(null);
+    setUsingFixture(false);
+    setError(null);
+    setStatus('loading');
     const controller = new AbortController();
     void fetch(import.meta.env.VITE_API_URL ?? 'http://localhost:4000/graphql', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         query: API_QUERY,
-        variables: { systemId: 'system-atmosphere' },
+        variables: { systemId, applicability },
       }),
       signal: controller.signal,
     })
@@ -64,13 +81,13 @@ export default function GraphExplorer() {
       })
       .catch((reason: unknown) => {
         if (controller.signal.aborted) return;
-        setSnapshot(eclssSeedGraph);
+        setSnapshot(fallbackGraph);
         setUsingFixture(true);
         setStatus('ready');
         setError(reason instanceof Error ? reason.message : 'API unavailable');
       });
     return () => controller.abort();
-  }, []);
+  }, [applicability, fallbackGraph, isEps, systemId]);
 
   const nodes = useMemo<Node[]>(
     () =>
@@ -113,7 +130,15 @@ export default function GraphExplorer() {
     if (next.status === 'idle' && next.simulationTimeSeconds === 0 && next.activeScenarioId === null) setImpact(null);
   }, []);
 
-  if (status === 'loading') return <div className="p-8 text-slate-200">Loading ECLSS graph…</div>;
+  const selectSystem = (next: string) => {
+    if (next !== EPS_SYSTEM_ID && next !== 'system-atmosphere') return;
+    setSystemId(next);
+    setApplicability('current');
+    const path = next === EPS_SYSTEM_ID ? '/eps' : '/graph';
+    window.history.replaceState({}, '', `${path}?system=${encodeURIComponent(next)}`);
+  };
+
+  if (status === 'loading') return <div className="p-8 text-slate-200">Loading {isEps ? 'EPS' : 'Atmosphere'} graph…</div>;
   if (status === 'error' || !snapshot) {
     return <div className="p-8 text-rose-300">Unable to load the graph: {error ?? 'unknown error'}</div>;
   }
@@ -122,14 +147,25 @@ export default function GraphExplorer() {
     <main className="min-h-screen bg-slate-950 text-slate-100">
       <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.25em] text-cyan-300">ECLSS Explorer</p>
-          <h1 className="text-xl font-semibold">Atmosphere System graph</h1>
+          <p className="text-xs uppercase tracking-[0.25em] text-cyan-300">{isEps ? 'EPS Workbench' : 'ECLSS Explorer'}</p>
+          <h1 className="text-xl font-semibold">{isEps ? 'Electrical Power System graph' : 'Atmosphere System graph'}</h1>
+          <p className="mt-1 text-xs text-slate-400">Source-backed graph evidence is authoritative; spatial context remains illustrative.</p>
         </div>
-        {usingFixture && <span className="rounded-full bg-amber-400/15 px-3 py-1 text-xs text-amber-200">Fixture data</span>}
+        <div className="flex flex-wrap items-center gap-2">
+          {!isEps && <>
+            <label className="text-xs text-slate-400" htmlFor="system-select">System</label>
+            <select id="system-select" className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs" value={systemId} onChange={(event) => selectSystem(event.target.value)}>
+              <option value="system-electrical-power">Electrical Power System (EPS)</option>
+              <option value="system-atmosphere">Atmosphere System</option>
+            </select>
+          </>}
+          {isEps && <span className="rounded-full bg-emerald-400/15 px-3 py-1 text-xs text-emerald-200">Current source set</span>}
+          {usingFixture && <span className="rounded-full bg-amber-400/15 px-3 py-1 text-xs text-amber-200">Fixture data</span>}
+        </div>
       </div>
       {error && <p className="border-b border-amber-500/30 bg-amber-400/10 px-6 py-2 text-sm text-amber-100">API unavailable ({error}); showing the local fixture.</p>}
-      <SimulationPanel onStateChange={onSimulationStateChange} />
-      <ImpactPanel rootId={selectedId} simulationState={simulationState} simulationSource={simulationSource} onResult={onImpactResult} onError={onImpactError} />
+      {isEps ? <PowerBudgetPanel systemId={systemId} /> : <SimulationPanel systemId={systemId} onStateChange={onSimulationStateChange} />}
+      {!isEps && <ImpactPanel systemId={systemId} rootId={selectedId} simulationState={simulationState} simulationSource={simulationSource} onResult={onImpactResult} onError={onImpactError} />}
       {impactError && <p className="border-b border-amber-500/30 bg-amber-400/10 px-6 py-2 text-sm text-amber-100">Impact analysis unavailable: {impactError}</p>}
       {impact && <div className="border-b border-slate-800 bg-slate-950/80 px-6 py-3 text-xs text-slate-300"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2 py-1 uppercase tracking-wider ${impact.source === 'simulation' ? 'bg-violet-400/15 text-violet-100' : 'bg-cyan-400/15 text-cyan-100'}`}>{impact.basis}</span><span>Paths {impact.paths.length}{impact.truncated ? ' (truncated)' : ''}</span><span>Depth ≤ {impact.summary.maxDepthReached}</span><span>Components {impact.summary.componentCount}</span><span>Resources {impact.summary.resourceCount}</span><span>Requirements {impact.summary.requirementCount}</span><span>Telemetry {impact.summary.telemetryCount}</span><span>Critical {impact.summary.criticalCount}</span></div><p className="mt-2 text-slate-400">{impact.explanation}</p><div className="mt-2 grid gap-2 text-[11px] text-slate-400 md:grid-cols-3"><span><strong className="text-slate-300">Resources:</strong> {impact.affectedResourceIds.length ? impact.affectedResourceIds.join(', ') : 'none'}</span><span><strong className="text-slate-300">Requirements:</strong> {impact.affectedRequirementIds.length ? impact.affectedRequirementIds.join(', ') : 'none'}</span><span><strong className="text-slate-300">Telemetry:</strong> {impact.affectedTelemetryChannelIds.length ? impact.affectedTelemetryChannelIds.join(', ') : 'none'}</span></div></div>}
       <div className="grid min-h-[calc(100vh-260px)] grid-cols-[1fr_320px]">
@@ -152,9 +188,14 @@ export default function GraphExplorer() {
             <>
               <p className="mt-4 text-lg font-medium">{selectedNode.name}</p>
               <p className="mt-1 text-xs uppercase text-cyan-300">{selectedNode.entityType}</p>
-              {resolveHotspotByEntity(selectedNode.id) && <a className="mt-3 inline-flex rounded border border-cyan-500/50 px-3 py-2 text-xs text-cyan-200 hover:border-cyan-300" href={`/station?node=${encodeURIComponent(selectedNode.id)}`}>
+              <div className="mt-3 flex flex-wrap gap-2">
+              {resolveHotspotByEntity(selectedNode.id, landmarkCatalog) && <a className="inline-flex rounded border border-cyan-500/50 px-3 py-2 text-xs text-cyan-200 hover:border-cyan-300" href={isEps ? `/station?system=eps&node=${encodeURIComponent(selectedNode.id)}` : `/station?node=${encodeURIComponent(selectedNode.id)}`}>
                 View station context
               </a>}
+              {selectedNode.applicability && <span className={`rounded border px-3 py-2 text-[10px] uppercase tracking-wider ${selectedNode.applicability === 'historical' ? 'border-amber-500/40 text-amber-200' : selectedNode.applicability === 'current' ? 'border-emerald-500/40 text-emerald-200' : 'border-violet-500/40 text-violet-200'}`}>{selectedNode.applicability}</span>}
+              {selectedNode.truthClass && <span className="rounded border border-slate-700 px-3 py-2 text-[10px] uppercase tracking-wider text-slate-300">{selectedNode.truthClass}</span>}
+              </div>
+              {isEps && selectedNode.applicability && selectedNode.applicability !== 'current' && <p className="mt-3 rounded border border-amber-500/30 bg-amber-400/10 p-2 text-xs text-amber-100">{selectedNode.applicability === 'historical' ? 'Historical source context.' : 'Configuration-limited context.'} This record must not be read as current ISS hardware.</p>}
               <dl className="mt-6 space-y-4">
                 {selectedNode.evidence.length === 0 ? (
                   <p className="text-sm text-slate-400">No evidence records attached.</p>
@@ -163,9 +204,11 @@ export default function GraphExplorer() {
                     <dt className="font-medium">{record.title}</dt>
                     <dd className="mt-1 text-xs text-slate-400">{record.kind} · {record.level} · {record.source}</dd>
                     {record.locator && <dd className="mt-1 text-xs text-slate-500">{record.locator}</dd>}
+                    {record.uri && <dd className="mt-2"><a className="text-xs text-cyan-300 underline decoration-cyan-500/40 underline-offset-2 hover:text-cyan-100" href={record.uri} target="_blank" rel="noreferrer">Open source evidence ↗</a></dd>}
                   </div>
                 ))}
               </dl>
+              {isEps && Array.isArray(selectedNode.properties.sourceClaimIds) && <p className="mt-4 text-[10px] text-slate-500">Reviewed claim IDs: {(selectedNode.properties.sourceClaimIds as string[]).join(', ')}</p>}
             </>
           )}
         </aside>

@@ -1,0 +1,233 @@
+{
+  "claimsVersion": "1.0",
+  "system": "ISS Electrical Power System (EPS)",
+  "status": "candidate-only",
+  "reviewPolicy": "These records are intake candidates. A candidate is not published graph data until a reviewer confirms the locator and applicability.",
+  "truthClasses": [
+    "documented",
+    "inferred",
+    "simulated",
+    "illustrative"
+  ],
+  "applicabilityPartitions": {
+    "currentPostIROSA": [
+      "eps-current-001",
+      "eps-current-002",
+      "eps-current-003",
+      "eps-current-004",
+      "eps-current-005"
+    ],
+    "historicalEPSArchitecture": [
+      "eps-historical-001",
+      "eps-historical-002",
+      "eps-historical-003",
+      "eps-historical-004",
+      "eps-historical-005",
+      "eps-historical-006"
+    ]
+  },
+  "claims": [
+    {
+      "claimId": "eps-current-001",
+      "sourceId": "nasa-iss-assembly-elements",
+      "subjectId": "eps-solar-array-fleet",
+      "predicate": "hasLegacySolarArrayCount",
+      "value": 8,
+      "locator": {
+        "type": "web-page-section",
+        "section": "International Space Station Assembly Elements",
+        "detail": "Current page entries under 'Truss Segments/Solar Arrays', including Roll-Out Solar Arrays 2B/4B and the eight main solar-array context; page last updated Apr. 23, 2026"
+      },
+      "summary": "The NASA article states that the ISS has eight legacy solar arrays in the configuration discussed by the article.",
+      "applicability": "current",
+      "truthClass": "documented",
+      "reviewStatus": "candidate",
+      "reviewAction": "Verify the body passage against the retrieved page and retain the article's date/context before Phase 1 promotion."
+    },
+    {
+      "claimId": "eps-current-002",
+      "sourceId": "nasa-rosa-impact-story",
+      "subjectId": "eps-solar-array-fleet",
+      "predicate": "hasIROSAGroupCount",
+      "value": 6,
+      "locator": {
+        "type": "web-page-section",
+        "section": "Impact Story: Roll-Out Solar Arrays",
+        "detail": "Current 'ISS Power Augmentation Program' section states all six iROSAs are installed; page last updated Jun. 22, 2026"
+      },
+      "summary": "The NASA article describes six iROSAs as the augmentation group for the legacy array fleet.",
+      "applicability": "current",
+      "truthClass": "documented",
+      "reviewStatus": "candidate",
+      "reviewAction": "Verify the count and the article's temporal wording; do not infer an individual iROSA's rack, channel, or live output."
+    },
+    {
+      "claimId": "eps-current-003",
+      "sourceId": "nasa-rosa-impact-story",
+      "subjectId": "eps-irosa-augmentation",
+      "predicate": "augments",
+      "objectId": "eps-legacy-solar-array-fleet",
+      "locator": {
+        "type": "web-page-section",
+        "section": "Impact Story: Roll-Out Solar Arrays",
+        "detail": "Current 'ISS Power Augmentation Program' section and P-6 installation caption describe iROSA augmentation of the legacy array supply; page last updated Jun. 22, 2026"
+      },
+      "summary": "The source describes iROSAs as an augmentation to the existing solar-array generation capability.",
+      "applicability": "current",
+      "truthClass": "documented",
+      "reviewStatus": "candidate",
+      "reviewAction": "Confirm the relationship wording from the source; model it as an evidence-linked relationship, not as a complete electrical circuit."
+    },
+    {
+      "claimId": "eps-current-004",
+      "sourceId": "nasa-iss-assembly-elements",
+      "subjectId": "iss-current-assembly-elements",
+      "predicate": "includesPowerRelevantElements",
+      "value": [
+        "truss segments",
+        "solar-array groups",
+        "iROSA-related assembly context"
+      ],
+      "locator": {
+        "type": "web-page-section",
+        "section": "International Space Station Assembly Elements",
+        "detail": "Current page index 'Truss Segments/Solar Arrays' plus entries 'Roll-Out Solar Arrays 2B/4B' and 'P6 (Port) Truss and Solar Arrays'; page last updated Apr. 23, 2026"
+      },
+      "summary": "NASA's current assembly-elements page provides station-level context for truss segments and solar-array groups.",
+      "applicability": "current",
+      "truthClass": "documented",
+      "reviewStatus": "candidate",
+      "reviewAction": "Retain only the granularity explicitly shown by the page; do not turn proximity or a module listing into an equipment location."
+    },
+    {
+      "claimId": "eps-current-005",
+      "sourceId": "nasa-rosa-impact-story",
+      "subjectId": "eps-rosa-technology",
+      "predicate": "hasInstallationAndAugmentationContext",
+      "value": "ROSA technology and its P-6 installation/augmentation narrative",
+      "locator": {
+        "type": "web-page-section",
+        "section": "Impact Story: Roll-Out Solar Arrays",
+        "detail": "Sections 'Infusion And Commercialization' and 'ISS Power Augmentation Program', including P-6 installation caption and iROSA augmentation paragraphs; page last updated Jun. 22, 2026"
+      },
+      "summary": "NASA's impact story supplies current-context narrative about ROSA technology and its installation/augmentation history.",
+      "applicability": "current",
+      "truthClass": "documented",
+      "reviewStatus": "candidate",
+      "reviewAction": "Check the story's date and caption; use as contextual evidence only, not as a complete current EPS topology or telemetry source."
+    },
+    {
+      "claimId": "eps-historical-001",
+      "sourceId": "nasa-iss-reference-guide-eps",
+      "subjectId": "eps-historical-architecture",
+      "predicate": "hasFunctionBoundary",
+      "value": [
+        "generation",
+        "storage",
+        "power management and distribution"
+      ],
+      "locator": {
+        "type": "pdf-section",
+        "section": "Electrical Power System (EPS)",
+        "detail": "ISS reference guide PDF, section heading 'Electrical Power System (EPS)', overview subsection; source publication is historical (Nov. 2010 guide)"
+      },
+      "summary": "The reference guide describes the historical ISS EPS in terms of generation, storage, and power management/distribution.",
+      "applicability": "historical",
+      "truthClass": "documented",
+      "reviewStatus": "candidate",
+      "reviewAction": "Record the PDF page number during extraction and expose this only as historical architecture."
+    },
+    {
+      "claimId": "eps-historical-002",
+      "sourceId": "nasa-iss-reference-guide-eps",
+      "subjectId": "eps-historical-power-management",
+      "predicate": "usesTerminology",
+      "value": [
+        "DCSU",
+        "MBSU",
+        "RPCM"
+      ],
+      "locator": {
+        "type": "pdf-section",
+        "section": "Electrical Power System (EPS)",
+        "detail": "ISS reference guide PDF, section heading 'Electrical Power System (EPS)', paragraphs describing power-management/distribution equipment"
+      },
+      "summary": "The historical reference guide uses DCSU, MBSU, and RPCM terminology in its EPS architecture discussion.",
+      "applicability": "historical",
+      "truthClass": "documented",
+      "reviewStatus": "candidate",
+      "reviewAction": "Verify each acronym's expansion and page locator before any graph entity is created; do not claim present-day inventory from this source alone."
+    },
+    {
+      "claimId": "eps-historical-003",
+      "sourceId": "nasa-iss-reference-guide-eps",
+      "subjectId": "eps-historical-storage",
+      "predicate": "describesStorageConcepts",
+      "value": [
+        "battery storage",
+        "solar-array wing generation context"
+      ],
+      "locator": {
+        "type": "pdf-section",
+        "section": "Electrical Power System (EPS)",
+        "detail": "ISS reference guide PDF, section heading 'Electrical Power System (EPS)', historical battery and Solar Array Wing descriptions"
+      },
+      "summary": "The guide provides historical context for battery storage and Solar Array Wing generation.",
+      "applicability": "historical",
+      "truthClass": "documented",
+      "reviewStatus": "candidate",
+      "reviewAction": "Keep the claim historical and record exact PDF pages; do not use it to assert current battery chemistry or state of charge."
+    },
+    {
+      "claimId": "eps-historical-004",
+      "sourceId": "nasa-li-ion-battery-status",
+      "subjectId": "eps-battery-replacement-history",
+      "predicate": "documentsChemistryTransition",
+      "value": "Ni-H2 battery units were replaced by Li-ion units during the documented ISS battery-upgrade program",
+      "locator": {
+        "type": "ntrs-report",
+        "section": "Abstract and battery replacement/status discussion",
+        "detail": "NTRS citation 20200000004, abstract and attached presentation status discussion; publication date Nov. 19, 2019"
+      },
+      "summary": "The report records the dated transition from Ni-H2 to Li-ion storage hardware.",
+      "applicability": "historical",
+      "truthClass": "documented",
+      "reviewStatus": "candidate",
+      "reviewAction": "Verify the report page/section and date; present this as transition history, not live inventory or telemetry."
+    },
+    {
+      "claimId": "eps-historical-005",
+      "sourceId": "nasa-eps-model-validation",
+      "subjectId": "eps-historical-power-channel-model",
+      "predicate": "providesModelValidationContext",
+      "value": "Power-channel topology and validation context for a historical EPS performance model",
+      "locator": {
+        "type": "ntrs-report",
+        "section": "Abstract and model/topology sections",
+        "detail": "NTRS citation 20020070612, abstract and attached technical-memorandum model/topology sections; publication date Jul. 1, 2002"
+      },
+      "summary": "The report provides historical model-validation context for EPS power-channel topology.",
+      "applicability": "historical",
+      "truthClass": "documented",
+      "reviewStatus": "candidate",
+      "reviewAction": "Verify the report locator and retain historical labeling; do not infer current channel assignments or live operating state."
+    },
+    {
+      "claimId": "eps-historical-006",
+      "sourceId": "iss-elements-guide-secondary",
+      "subjectId": "iss-historical-elements-context",
+      "predicate": "providesModuleRackCrossCheck",
+      "value": "Secondary module and rack terminology/context for the ISS",
+      "locator": {
+        "type": "pdf-section",
+        "section": "Electrical power and station elements sections",
+        "detail": "ISS Elements guide PDF, electrical-power and station-elements sections; secondary publication hosted by National Space Society (2017-era guide)"
+      },
+      "summary": "The secondary guide can cross-check historical module/rack terminology but does not establish current EPS component locations.",
+      "applicability": "historical",
+      "truthClass": "documented",
+      "reviewStatus": "candidate",
+      "reviewAction": "Use only after a NASA primary-source check and retain secondary-source attribution; reject any equipment-location claim unsupported by a primary locator."
+    }
+  ]
+}

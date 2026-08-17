@@ -13,6 +13,15 @@ export const EvidenceKind = z.enum([
 ]);
 export type EvidenceKind = z.infer<typeof EvidenceKind>;
 
+/** Source-state labels used by system-specific graph fixtures.  They remain
+ * separate from applicability: a historical fact can still be documented,
+ * while a current simulation value is explicitly simulated. */
+export const TruthClass = z.enum(['documented', 'inferred', 'simulated', 'illustrative']);
+export type TruthClass = z.infer<typeof TruthClass>;
+
+export const ApplicabilityStatus = z.enum(['current', 'historical', 'configuration-limited']);
+export type ApplicabilityStatus = z.infer<typeof ApplicabilityStatus>;
+
 /** Domain IDs are stable, URL-safe, and intentionally boring. */
 export const DomainId = z
   .string()
@@ -126,6 +135,15 @@ export const RelationshipType = z.enum([
   'CONTAINS',
   'CONNECTS_TO',
   'SUPPLIES',
+  // EPS power-flow relationships.  Atmosphere consumers can continue to use
+  // the original relationship vocabulary; these additions are intentionally
+  // generic so the shared graph contract can represent reviewed electrical
+  // paths without introducing a second edge schema.
+  'GENERATES',
+  'CHARGES',
+  'ROUTES_THROUGH',
+  'DISTRIBUTES_TO',
+  'POWERS',
   'MONITORS',
   'DEPENDS_ON',
   'HAS_REQUIREMENT',
@@ -141,6 +159,10 @@ export const GraphNode = z.object({
   name: z.string().min(1),
   entityType: EntityKind,
   evidence: z.array(EvidenceRecord).default([]),
+  /** Optional top-level provenance fields; legacy Atmosphere records continue
+   * to carry their metadata in `properties`. */
+  truthClass: TruthClass.optional(),
+  applicability: ApplicabilityStatus.optional(),
   properties: z.record(z.unknown()).default({}),
 });
 export type GraphNode = z.infer<typeof GraphNode>;
@@ -152,6 +174,8 @@ export const GraphEdge = z.object({
   relationship: RelationshipType,
   label: z.string().min(1),
   evidence: z.array(EvidenceRecord).default([]),
+  truthClass: TruthClass.optional(),
+  applicability: ApplicabilityStatus.optional(),
   properties: z.record(z.unknown()).default({}),
   direction: z.enum(['directed', 'undirected']).default('directed'),
   rationale: z.string().optional(),
@@ -186,6 +210,9 @@ export const TelemetrySample = z.object({
   simulationTimeSeconds: z.number().int().nonnegative(),
   scenarioId: DomainId.nullable(),
   status: TelemetrySampleStatus,
+  /** Provenance for the generated value; this is never a live telemetry feed. */
+  basis: z.string().min(1).default('simulation-assumption'),
+  explanation: z.string().min(1).default('Deterministic simulation sample; not live ISS telemetry.'),
   source: SimulationSource,
   isSimulated: z.literal(true),
 });
@@ -297,6 +324,11 @@ export const SimulationTelemetryDefinition = z.object({
     .object({ min: z.number().finite(), max: z.number().finite() })
     .refine((range) => range.min <= range.max, 'nominal minimum must not exceed maximum'),
   role: SimulationTelemetryRole,
+  /** Range provenance is explicit so source-backed architecture is not confused
+   * with generated values. */
+  basis: z.string().min(1).default('simulation-assumption'),
+  explanation: z.string().min(1).default('Nominal range is a deterministic simulation assumption.'),
+  source: SimulationSource.default('simulation'),
 });
 export type SimulationTelemetryDefinition = z.infer<typeof SimulationTelemetryDefinition>;
 
@@ -323,6 +355,8 @@ export const SimulationState = z.object({
   samples: z.array(TelemetrySample),
   alerts: z.array(SimulationAlert),
   evaluations: z.array(RequirementEvaluation),
+  basis: z.string().min(1).default('simulation-assumption'),
+  explanation: z.string().min(1).default('Deterministic simulation state; not live ISS telemetry.'),
   source: SimulationSource,
   isSimulated: z.literal(true),
 });
@@ -342,3 +376,153 @@ export const ActivateFailureScenarioInput = z.object({
   scenarioId: DomainId,
 });
 export type ActivateFailureScenarioInput = z.infer<typeof ActivateFailureScenarioInput>;
+
+/**
+ * Contracts for the EPS generation and power-budget demonstration.
+ *
+ * These schemas intentionally live beside (rather than inside) the reviewed
+ * graph contracts.  A power-budget state is generated runtime data; it is not
+ * an EvidenceRecord, a GraphNode, or a source-backed telemetry claim.
+ */
+export const POWER_BUDGET_MAX_POWER_KW = 1_000;
+export const POWER_BUDGET_MAX_TIMESTEP_SECONDS = 3_600;
+export const POWER_BUDGET_MAX_SIMULATION_TIME_SECONDS = 3_600;
+export const POWER_BUDGET_MAX_LOAD_MULTIPLIER = 4;
+
+const PowerBudgetFraction = z.number().finite().min(0).max(1);
+const PowerBudgetPercent = z.number().finite().min(0).max(100);
+const PowerBudgetNonNegativePowerKw = z.number().finite().min(0).max(POWER_BUDGET_MAX_POWER_KW);
+const PowerBudgetSignedPowerKw = z.number().finite().min(-POWER_BUDGET_MAX_POWER_KW).max(POWER_BUDGET_MAX_POWER_KW);
+
+/** Inputs for one fixed-step power-budget calculation. */
+export const PowerBudgetInput = z.object({
+  /** Fraction of nominal solar input available to both documented fleets. */
+  sunlightFraction: PowerBudgetFraction,
+  /** Per-fleet availability overlays.  Zero means unavailable; one is nominal. */
+  mainAvailabilityFraction: PowerBudgetFraction,
+  irosaAvailabilityFraction: PowerBudgetFraction,
+  /** Abstract modeled station demand, not a live ISS load measurement. */
+  stationLoadKw: PowerBudgetNonNegativePowerKw,
+  /** Fixed step duration.  The simulator separately bounds total run time. */
+  timestepSeconds: z
+    .number()
+    .int()
+    .positive()
+    .max(POWER_BUDGET_MAX_TIMESTEP_SECONDS),
+});
+export type PowerBudgetInput = z.infer<typeof PowerBudgetInput>;
+
+export const PowerBudgetScenarioMode = z.enum(['nominal', 'eclipse', 'array-unavailable', 'load-surge']);
+export type PowerBudgetScenarioMode = z.infer<typeof PowerBudgetScenarioMode>;
+
+/**
+ * A bounded, deterministic overlay for the power-budget engine.  Overlay
+ * fields are optional so the nominal mode can leave the base input unchanged;
+ * the mode-specific checks below require the field that makes each scenario
+ * meaningful.
+ */
+export const PowerBudgetScenario = z
+  .object({
+    id: DomainId,
+    mode: PowerBudgetScenarioMode,
+    name: z.string().min(1),
+    description: z.string().min(1),
+    sunlightFraction: PowerBudgetFraction.optional(),
+    mainAvailabilityFraction: PowerBudgetFraction.optional(),
+    irosaAvailabilityFraction: PowerBudgetFraction.optional(),
+    stationLoadMultiplier: z
+      .number()
+      .finite()
+      .min(0)
+      .max(POWER_BUDGET_MAX_LOAD_MULTIPLIER)
+      .optional(),
+    maxDurationSeconds: z
+      .number()
+      .int()
+      .positive()
+      .max(POWER_BUDGET_MAX_SIMULATION_TIME_SECONDS)
+      .default(POWER_BUDGET_MAX_SIMULATION_TIME_SECONDS),
+    /** Scenario definitions are simulation overlays, never source evidence. */
+    source: SimulationSource,
+    isSimulated: z.literal(true),
+    basis: z.string().min(1).default('simulation-assumption'),
+    explanation: z
+      .string()
+      .min(1)
+      .default('Deterministic power-budget scenario overlay; not live ISS telemetry.'),
+  })
+  .superRefine((scenario, context) => {
+    if (scenario.mode === 'eclipse' && scenario.sunlightFraction === undefined) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['sunlightFraction'],
+        message: 'eclipse scenarios require a sunlightFraction overlay',
+      });
+    }
+    if (scenario.mode === 'array-unavailable' && scenario.mainAvailabilityFraction === undefined) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['mainAvailabilityFraction'],
+        message: 'array-unavailable scenarios require a mainAvailabilityFraction overlay',
+      });
+    }
+    if (scenario.mode === 'load-surge' && scenario.stationLoadMultiplier === undefined) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['stationLoadMultiplier'],
+        message: 'load-surge scenarios require a stationLoadMultiplier overlay',
+      });
+    }
+  });
+export type PowerBudgetScenario = z.infer<typeof PowerBudgetScenario>;
+
+/**
+ * Generated state for one fixed step.  `storageSoc` is a percentage reserve
+ * for the abstract storage bucket (0–100), not a current battery reading.
+ * Arithmetic checks prevent malformed engine output from crossing the
+ * configured power and simulation-time bounds.
+ */
+export const PowerBudgetState = z
+  .object({
+    mode: PowerBudgetScenarioMode,
+    scenarioId: DomainId.nullable(),
+    simulationTimeSeconds: z
+      .number()
+      .int()
+      .min(0)
+      .max(POWER_BUDGET_MAX_SIMULATION_TIME_SECONDS),
+    sunlightFraction: PowerBudgetFraction,
+    mainAvailabilityFraction: PowerBudgetFraction,
+    irosaAvailabilityFraction: PowerBudgetFraction,
+    mainOutputKw: PowerBudgetNonNegativePowerKw,
+    irosaOutputKw: PowerBudgetNonNegativePowerKw,
+    totalGenerationKw: PowerBudgetNonNegativePowerKw,
+    stationLoadKw: PowerBudgetNonNegativePowerKw,
+    netPowerKw: PowerBudgetSignedPowerKw,
+    storageSoc: PowerBudgetPercent,
+    status: TelemetrySampleStatus,
+    /** Provenance is required for every generated operational value. */
+    source: SimulationSource,
+    isSimulated: z.literal(true),
+    basis: z.string().min(1),
+    explanation: z.string().min(1),
+  })
+  .superRefine((state, context) => {
+    const generationDelta = Math.abs(state.totalGenerationKw - (state.mainOutputKw + state.irosaOutputKw));
+    if (generationDelta > 1e-6) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['totalGenerationKw'],
+        message: 'totalGenerationKw must equal mainOutputKw plus irosaOutputKw',
+      });
+    }
+    const netPowerDelta = Math.abs(state.netPowerKw - (state.totalGenerationKw - state.stationLoadKw));
+    if (netPowerDelta > 1e-6) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['netPowerKw'],
+        message: 'netPowerKw must equal totalGenerationKw minus stationLoadKw',
+      });
+    }
+  });
+export type PowerBudgetState = z.infer<typeof PowerBudgetState>;

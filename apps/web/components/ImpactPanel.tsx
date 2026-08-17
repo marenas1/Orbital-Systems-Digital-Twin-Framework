@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ScenarioDefinition, SimulationState } from '@orbital/domain';
-import { eclssSeedGraph } from '@orbital/graph-data';
-import { SimulationEngine } from '@orbital/simulation';
+import { eclssSeedGraph, epsSeedGraph, EPS_SYSTEM_ID } from '@orbital/graph-data';
+import { SimulationEngine, defaultEpsSimulationDefinition } from '@orbital/simulation';
 import { ImpactAnalysis, ImpactAnalysisInput, analyzeImpact, ATMOSPHERE_SYSTEM_ID } from '@orbital/impact';
 
 type ImpactPanelProps = {
   rootId: string | null;
+  systemId?: string;
   simulationState?: SimulationState | null;
   simulationSource?: 'api' | 'fixture';
   onResult: (result: ImpactAnalysis | null) => void;
@@ -30,21 +31,24 @@ const IMPACT_QUERY = `query ImpactAnalysis($input: ImpactAnalysisInput!) {
 
 type Bootstrap = { simulationState: SimulationState; simulationScenarios: ScenarioDefinition[] };
 
-export default function ImpactPanel({ rootId, simulationState, simulationSource = 'api', onResult, onError }: ImpactPanelProps) {
+export default function ImpactPanel({ rootId, systemId = ATMOSPHERE_SYSTEM_ID, simulationState, simulationSource = 'api', onResult, onError }: ImpactPanelProps) {
   const [state, setState] = useState<SimulationState | null>(null);
   const [scenarios, setScenarios] = useState<ScenarioDefinition[]>([]);
   const [mode, setMode] = useState<'documented-graph' | 'scenario-simulation'>('documented-graph');
   const [scenarioId, setScenarioId] = useState('');
   const [maxDepth, setMaxDepth] = useState(3);
   const [busy, setBusy] = useState(false);
-  const [fixtureEngine] = useState(() => new SimulationEngine());
+  const fixtureEngine = useMemo(() => new SimulationEngine(systemId === EPS_SYSTEM_ID ? defaultEpsSimulationDefinition : undefined), [systemId]);
 
   useEffect(() => {
     let cancelled = false;
+    setState(null);
+    setScenarios([]);
+    setScenarioId('');
     void fetch(API_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ query: BOOTSTRAP_QUERY, variables: { systemId: ATMOSPHERE_SYSTEM_ID } }),
+      body: JSON.stringify({ query: BOOTSTRAP_QUERY, variables: { systemId } }),
     }).then(async (response) => {
       if (!response.ok) throw new Error(`API returned ${response.status}`);
       const payload = (await response.json()) as { data?: Bootstrap; errors?: { message: string }[] };
@@ -61,7 +65,7 @@ export default function ImpactPanel({ rootId, simulationState, simulationSource 
       setScenarioId(fixtureEngine.definition.scenarios[0]?.id ?? '');
     });
     return () => { cancelled = true; };
-  }, [fixtureEngine]);
+  }, [fixtureEngine, systemId]);
 
   const effectiveState = simulationState ?? state;
   const effectiveSource = simulationState ? simulationSource : (state ? 'fixture' : simulationSource);
@@ -87,13 +91,13 @@ export default function ImpactPanel({ rootId, simulationState, simulationSource 
       onResult(null);
       return;
     }
-    const input = ImpactAnalysisInput.parse({ systemId: ATMOSPHERE_SYSTEM_ID, rootId, mode, ...(mode === 'scenario-simulation' ? { scenarioId } : {}), maxDepth, maxPaths: 100 });
+    const input = ImpactAnalysisInput.parse({ systemId, rootId, mode, ...(mode === 'scenario-simulation' ? { scenarioId } : {}), maxDepth, maxPaths: 100 });
     setBusy(true);
     onError(null);
     try {
       let result: ImpactAnalysis;
       if (effectiveSource === 'fixture') {
-        result = analyzeImpact({ input, snapshot: eclssSeedGraph, simulationState: effectiveState ?? fixtureEngine.getState(), scenarios });
+        result = analyzeImpact({ input, snapshot: systemId === EPS_SYSTEM_ID ? epsSeedGraph : eclssSeedGraph, simulationState: effectiveState ?? fixtureEngine.getState(), scenarios });
       } else {
         const response = await fetch(API_URL, {
           method: 'POST',
@@ -118,7 +122,7 @@ export default function ImpactPanel({ rootId, simulationState, simulationSource 
     <section className="border-b border-slate-800 bg-slate-900/90 p-4" aria-label="Bounded impact analysis panel">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-cyan-200">Bounded impact analysis</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-cyan-200">Bounded {systemId === EPS_SYSTEM_ID ? 'EPS' : 'Atmosphere'} impact analysis</h2>
           <p className="mt-1 text-xs text-slate-400">Reviewed graph paths only; scenario mode overlays explicit simulated state.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -1,11 +1,13 @@
-import { DomainId, EntityKind } from '@orbital/domain';
-import { eclssSeedGraph, evidenceRegistry } from '@orbital/graph-data';
+import { ApplicabilityStatus, DomainId, EntityKind, TruthClass } from '@orbital/domain';
+import { eclssSeedGraph, epsSeedGraph, evidenceRegistry, EPS_SYSTEM_ID, EPS_SUBSYSTEM_IDS as epsSubsystemIds } from '@orbital/graph-data';
 import { z } from 'zod';
 
 export const ATMOSPHERE_SYSTEM_ID = 'system-atmosphere';
 export const ACS_SUBSYSTEM_ID = 'subsystem-atmosphere-control-supply';
 export const AR_SUBSYSTEM_ID = 'subsystem-atmosphere-revitalization';
 export const STATION_SUBSYSTEM_IDS = [ACS_SUBSYSTEM_ID, AR_SUBSYSTEM_ID] as const;
+export const EPS_SUBSYSTEM_IDS = epsSubsystemIds;
+export const POWER_SUBSYSTEM_IDS = [EPS_SUBSYSTEM_IDS.generation, EPS_SUBSYSTEM_IDS.storage, EPS_SUBSYSTEM_IDS.pmad] as const;
 
 export const StationAssetKind = z.enum(['approved-asset', 'project-proxy']);
 export type StationAssetKind = z.infer<typeof StationAssetKind>;
@@ -76,6 +78,11 @@ export const StationHotspot = z.object({
   rationale: z.string().min(1),
   assumptions: z.array(z.string().min(1)).min(1),
   evidenceIds: z.array(DomainId).min(1),
+  /** Spatial scope is separate from graph truth: even documented function
+   * claims may only justify an illustrative station-context anchor. */
+  spatialScope: z.enum(['external-source-backed', 'module-level-illustrative', 'system-orientation']).default('module-level-illustrative'),
+  truthClass: TruthClass.optional(),
+  applicability: ApplicabilityStatus.optional(),
 });
 export type StationHotspot = z.infer<typeof StationHotspot>;
 
@@ -90,32 +97,32 @@ export const StationViewState = z.object({
 export type StationViewState = z.infer<typeof StationViewState>;
 
 export const stationAssetManifest = StationAssetManifest.parse({
-  id: 'station-iss-nasa-viewer',
-  displayName: 'International Space Station (NASA viewer asset)',
+  id: 'station-iss-nasa-igoal',
+  displayName: 'International Space Station (NASA IGOAL model)',
   kind: 'approved-asset',
-  filePath: 'assets/station/iss-stationary.glb',
-  sourceUri: 'https://solarsystem.nasa.gov/gltf_embed/2378/',
+  filePath: 'assets/station/iss-igoal.glb',
+  sourceUri: 'https://science.nasa.gov/3d-resources/international-space-station-iss-d-igoal/',
   license: 'NASA media usage guidelines; attribution required; no implied NASA endorsement.',
-  attribution: 'NASA Solar System Exploration / NASA-JPL viewer asset',
-  version: 'ISS_stationary.glb, NASA embed 2378',
-  sha256: '26dba905b4b7555edbcb0c5f5a61b5c18659f5166076ab27dbb0e64025759fca',
-  retrievedAt: '2026-08-04T00:00:00.000Z',
+  attribution: 'NASA/JSC Integrated Graphics, Operations, and Analysis Laboratory (IGOAL)',
+  version: 'International Space Station (ISS) (D) (IGOAL).glb; NASA page updated 2026-05-20',
+  sha256: '3b03742fb55f2a495c4a72aaa2cb175aaeff5ee38f4f42b95f92083e30a464ef',
+  retrievedAt: '2026-08-14T18:21:38.000Z',
   units: 'unknown',
   upAxis: 'y',
   forwardAxis: 'positive-z',
-  scale: 0.16,
+  scale: 0.11,
   sceneOffset: [0, 0, 0],
   status: 'approved',
-  notes: 'Exact GLB referenced by NASA Solar System Exploration viewer 2378. Embedded textures are preserved; this is visual context, not engineering-certified geometry, and project hotspot coordinates remain illustrative.',
+  notes: 'Official NASA/JSC IGOAL GLB downloaded from the NASA 3D Resources page. The model includes an IROSA material and updated roll-out solar-array geometry. Embedded textures are preserved; this is visual context, not engineering-certified geometry, and project hotspot coordinates remain illustrative.',
 });
 
 /** @deprecated Use stationAssetManifest. Retained as a compatibility alias for callers from the proxy phase. */
 export const stationProxyManifest = stationAssetManifest;
 
 const evidenceIds = new Set(evidenceRegistry.map((record) => record.id));
-const graphNodeById = new Map(eclssSeedGraph.nodes.map((node) => [node.id, node]));
+const graphNodeById = new Map([...eclssSeedGraph.nodes, ...epsSeedGraph.nodes].map((node) => [node.id, node]));
 
-function hotspot(input: StationHotspot): StationHotspot {
+function hotspot(input: z.input<typeof StationHotspot>): StationHotspot {
   const parsed = StationHotspot.parse(input);
   const entity = graphNodeById.get(parsed.entityId);
   if (!entity) throw new Error(`station hotspot ${parsed.id} references unknown entity ${parsed.entityId}`);
@@ -142,6 +149,104 @@ export const atmosphereHotspots: StationHotspot[] = [
 
 export const stationHotspotCatalog = Object.freeze(atmosphereHotspots);
 
+/**
+ * External EPS landmarks are deliberately coarse station-context anchors.
+ * Their positions are illustrative presentation coordinates and never claim
+ * an internal rack, channel, or equipment location.  Historical PMAD and
+ * storage records therefore carry an explicit module-level assumption.
+ */
+export const powerLandmarkCatalog: StationHotspot[] = [
+  hotspot({
+    id: 'landmark-eps-system',
+    entityId: EPS_SYSTEM_ID,
+    label: 'EPS system orientation',
+    subsystemId: EPS_SUBSYSTEM_IDS.generation,
+    position: [0, -0.9, 0],
+    markerScale: 0.28,
+    visibleByDefault: true,
+    rationale: 'System-level orientation anchor for the reviewed generation, storage, and PMAD boundary.',
+    assumptions: ['Illustrative system anchor; source documents do not provide a 3D equipment coordinate.'],
+    evidenceIds: ['evidence-eps-new-solar-arrays', 'evidence-eps-assembly-elements'],
+    // The graph/system fact is documented; this coordinate is a presentation
+    // anchor and must remain explicitly illustrative.
+    spatialScope: 'system-orientation', truthClass: 'illustrative', applicability: 'current',
+  }),
+  hotspot({
+    id: 'landmark-eps-legacy-arrays',
+    entityId: 'component-eps-legacy-solar-array-wings',
+    label: 'Solar Panels (8)',
+    subsystemId: EPS_SUBSYSTEM_IDS.generation,
+    // Representative panel segment in the IGOAL presentation frame. The
+    // legacy array layer sits below the iROSA layer at this truss segment.
+    position: [1.85, -0.62, 4.35],
+    markerScale: 0.2,
+    visibleByDefault: true,
+    rationale: 'External generation/truss-context landmark for the source-documented legacy array fleet.',
+    assumptions: ['Representative panel-segment anchor in the NASA IGOAL mesh; no individual wing, mast, channel, or output coordinate is asserted.'],
+    evidenceIds: ['evidence-eps-new-solar-arrays', 'evidence-eps-assembly-elements'],
+    // Source-backed group identity does not make the project coordinate an
+    // engineering location. Keep spatial truth separate from graph truth.
+    spatialScope: 'external-source-backed', truthClass: 'illustrative', applicability: 'current',
+  }),
+  hotspot({
+    id: 'landmark-eps-irosa-augmentation',
+    entityId: 'component-eps-irosa-augmentation',
+    label: 'iROSA Solar Panels (6)',
+    subsystemId: EPS_SUBSYSTEM_IDS.generation,
+    // Same representative panel segment as the legacy marker, lifted to the
+    // IROSA material layer because NASA documents the arrays as mounted in
+    // front of the original wings.
+    position: [1.85, 0.34, 4.35],
+    markerScale: 0.2,
+    visibleByDefault: true,
+    rationale: 'External generation landmark for the source-documented iROSA augmentation group.',
+    assumptions: ['Representative iROSA panel-segment anchor in the NASA IGOAL mesh; no individual iROSA, channel, or live-output coordinate is asserted.'],
+    evidenceIds: ['evidence-eps-new-solar-arrays', 'evidence-eps-rosa-impact'],
+    spatialScope: 'external-source-backed', truthClass: 'illustrative', applicability: 'current',
+  }),
+  hotspot({
+    id: 'landmark-eps-power-channel-model',
+    entityId: 'component-eps-power-channel-model',
+    label: 'Historical EPS power-channel model',
+    subsystemId: EPS_SUBSYSTEM_IDS.pmad,
+    position: [0.9, -0.22, 0.18],
+    markerScale: 0.16,
+    visibleByDefault: true,
+    rationale: 'Channel anchor for graph navigation to the historical topology/model evidence.',
+    assumptions: ['Module-level illustrative anchor only; the historical source does not locate an internal channel or rack here.', 'Visual proximity is not evidence of equipment location.'],
+    evidenceIds: ['evidence-eps-reference-guide', 'evidence-eps-model-validation'],
+    spatialScope: 'module-level-illustrative', truthClass: 'illustrative', applicability: 'historical',
+  }),
+  hotspot({
+    id: 'landmark-eps-storage-context',
+    entityId: 'component-eps-battery-storage',
+    label: 'Battery storage transition context',
+    subsystemId: EPS_SUBSYSTEM_IDS.storage,
+    position: [-0.85, -0.22, 0.18],
+    markerScale: 0.16,
+    visibleByDefault: true,
+    rationale: 'Storage landmark for historical Ni-H2 and documented Li-ion replacement context.',
+    assumptions: ['Module-level illustrative anchor only; no battery rack, string, chemistry inventory, or coordinate is asserted.', 'Historical records are not current hardware without an applicability filter.'],
+    evidenceIds: ['evidence-eps-reference-guide', 'evidence-eps-li-ion'],
+    spatialScope: 'module-level-illustrative', truthClass: 'illustrative', applicability: 'configuration-limited',
+  }),
+];
+
+/** Active EPS station context: only landmarks backed by current-source claims. */
+export const currentPowerLandmarkCatalog = Object.freeze(
+  powerLandmarkCatalog.filter((item) => item.applicability === 'current'),
+);
+
+export function validatePowerLandmarkCatalog(catalog: readonly StationHotspot[] = powerLandmarkCatalog): { valid: boolean; errors: string[] } {
+  const report = validateHotspotCatalog(catalog);
+  const errors = [...report.errors];
+  for (const item of catalog) {
+    if (item.truthClass !== 'illustrative') errors.push(`EPS landmark ${item.id} must mark its spatial coordinate illustrative`);
+    if (!item.applicability) errors.push(`EPS landmark ${item.id} must declare applicability`);
+  }
+  return { valid: errors.length === 0, errors };
+}
+
 export function validateHotspotCatalog(catalog: readonly StationHotspot[] = stationHotspotCatalog): { valid: boolean; errors: string[] } {
   const errors: string[] = [];
   const ids = new Set<string>();
@@ -162,6 +267,8 @@ export function validateHotspotCatalog(catalog: readonly StationHotspot[] = stat
 
 const catalogQuality = validateHotspotCatalog();
 if (!catalogQuality.valid) throw new Error(`Invalid station hotspot catalog:\n${catalogQuality.errors.join('\n')}`);
+const powerCatalogQuality = validatePowerLandmarkCatalog(powerLandmarkCatalog);
+if (!powerCatalogQuality.valid) throw new Error(`Invalid EPS power landmark catalog:\n${powerCatalogQuality.errors.join('\n')}`);
 
 export function resolveHotspotByEntity(entityId: string, catalog: readonly StationHotspot[] = stationHotspotCatalog): StationHotspot | null {
   return catalog.find((item) => item.entityId === entityId) ?? null;
@@ -174,6 +281,13 @@ export function resolveHotspot(hotspotId: string, catalog: readonly StationHotsp
 export function filterHotspots(subsystemId?: string, catalog: readonly StationHotspot[] = stationHotspotCatalog): StationHotspot[] {
   if (subsystemId !== undefined && !STATION_SUBSYSTEM_IDS.includes(subsystemId as (typeof STATION_SUBSYSTEM_IDS)[number])) {
     throw new Error(`unsupported station subsystem filter: ${subsystemId}`);
+  }
+  return catalog.filter((item) => subsystemId === undefined || item.subsystemId === subsystemId);
+}
+
+export function filterPowerLandmarks(subsystemId?: string, catalog: readonly StationHotspot[] = powerLandmarkCatalog): StationHotspot[] {
+  if (subsystemId !== undefined && !POWER_SUBSYSTEM_IDS.includes(subsystemId as (typeof POWER_SUBSYSTEM_IDS)[number])) {
+    throw new Error(`unsupported EPS subsystem filter: ${subsystemId}`);
   }
   return catalog.filter((item) => subsystemId === undefined || item.subsystemId === subsystemId);
 }

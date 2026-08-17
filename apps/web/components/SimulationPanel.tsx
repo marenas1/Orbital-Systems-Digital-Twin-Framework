@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RequirementEvaluation, ScenarioDefinition, SimulationAlert, SimulationState } from '@orbital/domain';
-import { eclssSeedGraph } from '@orbital/graph-data';
-import { SimulationEngine } from '@orbital/simulation';
+import { eclssSeedGraph, epsSeedGraph, EPS_SYSTEM_ID } from '@orbital/graph-data';
+import { SimulationEngine, defaultEpsSimulationDefinition } from '@orbital/simulation';
 import { formatSimulationTime, formatSimulationValue } from '../src/simulation-format';
 
 type SimulationResponse = {
@@ -51,7 +51,7 @@ function severityClass(severity: string): string {
 }
 
 function nominalRange(channelId: string): string {
-  const node = eclssSeedGraph.nodes.find((candidate) => candidate.id === channelId && candidate.entityType === 'TelemetryChannel');
+  const node = [...eclssSeedGraph.nodes, ...epsSeedGraph.nodes].find((candidate) => candidate.id === channelId && candidate.entityType === 'TelemetryChannel');
   const range = node?.properties.nominalRange as { min?: unknown; max?: unknown } | undefined;
   return typeof range?.min === 'number' && typeof range.max === 'number' ? `${range.min}–${range.max}` : '—';
 }
@@ -80,6 +80,10 @@ export default function SimulationPanel({ systemId = 'system-atmosphere', onStat
 
   useEffect(() => {
     let cancelled = false;
+    setStatus('loading');
+    setState(null);
+    setError(null);
+    fixtureEngine.current = null;
     void fetchGraphql<SimulationResponse>(INITIAL_QUERY, { systemId })
       .then((data) => {
         if (cancelled) return;
@@ -93,7 +97,7 @@ export default function SimulationPanel({ systemId = 'system-atmosphere', onStat
       })
       .catch((reason: unknown) => {
         if (cancelled) return;
-        const engine = new SimulationEngine();
+        const engine = new SimulationEngine(systemId === EPS_SYSTEM_ID ? defaultEpsSimulationDefinition : undefined);
         fixtureEngine.current = engine;
         const localScenarios = engine.definition.scenarios;
         setState(engine.getState());
@@ -149,12 +153,12 @@ export default function SimulationPanel({ systemId = 'system-atmosphere', onStat
   if (status === 'error' || !state) return <section className="border-b border-rose-500/30 bg-rose-400/10 p-4 text-sm text-rose-100">Simulation unavailable: {error ?? 'unknown error'}</section>;
 
   return (
-    <section className="border-b border-slate-800 bg-slate-900/80 p-4" aria-label="Atmosphere simulation panel">
+    <section className="border-b border-slate-800 bg-slate-900/80 p-4" aria-label={`${systemId === EPS_SYSTEM_ID ? 'EPS' : 'Atmosphere'} simulation panel`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-cyan-200">Atmosphere simulation</h2>
-            <span className="rounded-full bg-cyan-400/15 px-2 py-1 text-[10px] uppercase tracking-wider text-cyan-100">Simulated data</span>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-cyan-200">{systemId === EPS_SYSTEM_ID ? 'EPS simulation' : 'Atmosphere simulation'}</h2>
+            <span className="rounded-full bg-violet-400/20 px-2 py-1 text-[10px] uppercase tracking-wider text-violet-100">Simulated data · not live telemetry</span>
             {source === 'fixture' && <span className="rounded-full bg-amber-400/15 px-2 py-1 text-[10px] uppercase tracking-wider text-amber-100">Fixture simulation</span>}
           </div>
           <p className="mt-1 text-xs text-slate-400">{source === 'api' ? 'API-owned' : 'Fixture'} fixed clock · {state.status} · {formatSimulationTime(state.simulationTimeSeconds)}</p>

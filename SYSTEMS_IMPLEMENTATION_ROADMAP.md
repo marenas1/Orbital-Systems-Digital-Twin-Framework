@@ -11,14 +11,17 @@ forward.
 - [Current Baseline](#current-baseline)
 - [Operational Model](#operational-model)
 - [Implementation Order](#implementation-order)
+  - [EPS Phase 0: Scope and Evidence Intake](#eps-phase-0-scope-and-evidence-intake)
   - [Phase 1: Complete the ECLSS Knowledge Base](#phase-1-complete-the-eclss-knowledge-base)
   - [Phase 2: Add Telemetry and Simulation](#phase-2-add-telemetry-and-simulation)
   - [Phase 3: Add Impact Analysis](#phase-3-add-impact-analysis)
   - [Phase 4: Add the 3D Station Context](#phase-4-add-the-3d-station-context)
-  - [Phase 5: Add the Grounded AI Assistant](#phase-5-add-the-grounded-ai-assistant)
-  - [Phase 6: Add Reviewed Document Ingestion](#phase-6-add-reviewed-document-ingestion)
-  - [Phase 7: Expand Beyond ECLSS](#phase-7-expand-beyond-eclss)
-  - [Phase 8: Add Operations and Collaboration](#phase-8-add-operations-and-collaboration)
+  - [EPS Phase 5: Validate and hand off](#eps-phase-5-validate-and-hand-off)
+  - [EPS Phase 6: Power-Budget MVP](#eps-phase-6-power-budget-mvp)
+  - [Phase 7: Add the Grounded AI Assistant](#phase-7-add-the-grounded-ai-assistant)
+  - [Phase 8: Add Reviewed Document Ingestion](#phase-8-add-reviewed-document-ingestion)
+  - [Phase 9: Expand Beyond ECLSS](#phase-9-expand-beyond-eclss)
+  - [Phase 10: Add Operations and Collaboration](#phase-10-add-operations-and-collaboration)
 - [Cross-Cutting Rules](#cross-cutting-rules)
 - [Test Strategy](#test-strategy)
 - [Open Questions](#open-questions)
@@ -43,7 +46,13 @@ The bootstrap slice is complete and runtime-verified:
 - Typechecks, tests, production builds, live Neo4j seed, and browser smoke checks.
 
 The current implementation is a vertical slice, not yet a complete ECLSS model.
-The ISS glTF asset is intentionally deferred until an approved asset is available.
+The station route uses the registered NASA ISS (B) GLB as visual context; its
+hotspot coordinates are illustrative and not engineering geometry.
+
+The EPS vertical slice is now the second reviewed system boundary. It is a
+bounded 27-node/39-edge fixture with current, historical, configuration-limited,
+inferred, simulated, and illustrative records kept distinct. It does not add
+live telemetry or a certified electrical solver.
 
 ## Operational Model
 
@@ -74,10 +83,27 @@ simulation state is explicitly labeled and may be reset or replayed.
 | 2 | Telemetry and simulation | Complete with gate | Phase 1 |
 | 3 | Impact analysis | Complete with gate | Phase 1, Phase 2 optional for live effects |
 | 4 | 3D station context | Complete with gate (NASA ISS GLB) | Bootstrap route contract; NASA ISS (B) asset registered |
-| 5 | Grounded AI assistant | Not started | Phases 1–3 |
-| 6 | Reviewed document ingestion | Not started | Evidence model and review workflow |
-| 7 | Power and thermal expansion | Future | Stable ECLSS patterns |
-| 8 | Operations and collaboration | Future | Multiple modeled subsystems |
+| EPS 5 | EPS vertical-slice validation and handoff | Complete with gate (`PHASE_GO`) | EPS Phases 0–4 |
+| EPS 6 | EPS generation and power-budget MVP | Complete with gate (`PHASE_GO`) | EPS Phases 0–5 |
+| 7 | Grounded AI assistant | Not started; next handoff | EPS Phase 6 contracts and Phases 1–4 |
+| 8 | Reviewed document ingestion | Not started | Evidence model and review workflow |
+| 9 | Power and thermal expansion | Future | Stable ECLSS/EPS patterns |
+| 10 | Operations and collaboration | Future | Multiple modeled subsystems |
+
+---
+
+## EPS Phase 0: Scope and Evidence Intake
+
+The EPS pivot is specified in [EPS_CONOPS.md](EPS_CONOPS.md) and executed by
+[PHASE_5_EPS_IMPLEMENTATION_PLAN.md](PHASE_5_EPS_IMPLEMENTATION_PLAN.md).
+Phase 0 establishes the source-of-record and applicability boundary in
+[`references/electrical/`](references/electrical/): current post-iROSA context
+is kept separate from historical EPS architecture, and candidate claims remain
+out of the graph until reviewed.
+
+The completed Atmosphere System slice is preserved as an archive baseline at
+[commit `18a6c0d`](https://github.com/marenas1/Orbital-Systems-Digital-Twin-Framework/commit/18a6c0d).
+The EPS pivot does not move, delete, or invalidate its graph data.
 
 ---
 
@@ -276,7 +302,60 @@ coverage.
 
 ---
 
-## Phase 5: Add the Grounded AI Assistant
+## EPS Phase 5: Validate and hand off
+
+The EPS pivot is governed by [EPS_CONOPS.md](EPS_CONOPS.md) and
+[PHASE_5_EPS_IMPLEMENTATION_PLAN.md](PHASE_5_EPS_IMPLEMENTATION_PLAN.md).
+The completed gate record is [PHASE_5_EPS_GATE.md](PHASE_5_EPS_GATE.md), with
+the source/claim audit in
+[`references/electrical/phase-5-claim-audit.md`](references/electrical/phase-5-claim-audit.md)
+and smoke evidence in
+[`references/electrical/phase-5-smoke-checklist.md`](references/electrical/phase-5-smoke-checklist.md).
+
+### Gate result
+
+`PHASE_GO` on 2026-08-14. The EPS fixture contains 27 reviewed nodes and 39
+reviewed edges, references all 11 accepted source claims, and keeps historical
+and configuration-limited records behind explicit applicability filters. Four
+telemetry channels and eight telemetry edges are deterministic and explicitly
+simulated. Five station power landmarks carry evidence, applicability, and
+`truthClass: illustrative`; no equipment-level coordinate is published. The
+Atmosphere System routes/data remain intact and compatible.
+
+The live Neo4j seed command is scoped (`seed:eps:reset`) and never clears
+Atmosphere by default. Fixture fallback parity is automated; a Docker daemon is
+required for the live seed smoke. The historical channel simulator remains a
+compatibility surface; the active EPS operational view is the power-budget MVP
+described below.
+
+## EPS Phase 6: Power-Budget MVP
+
+Detailed implementation plan:
+[`PHASE_6_EPS_POWER_BUDGET_IMPLEMENTATION_PLAN.md`](PHASE_6_EPS_POWER_BUDGET_IMPLEMENTATION_PLAN.md).
+The final gate is
+[`PHASE_6_EPS_POWER_BUDGET_GATE.md`](PHASE_6_EPS_POWER_BUDGET_GATE.md).
+
+### Gate result
+
+`PHASE_GO` on 2026-08-14. The fixed-step `PowerBudgetEngine` models current
+source-backed Solar Panels (8) and iROSA Solar Panels (6) context. Its
+capacities, station load, reserve bucket, efficiency, sunlight, availability,
+status bands, and generated values are explicit simulation assumptions. Four
+scenarios (nominal, eclipse, main-array-unavailable, and load-surge) are
+deterministic, resettable, and available through GraphQL and the fixture
+fallback. Every runtime value carries `source: simulation` and
+`isSimulated: true`; historical EPS channels, batteries, PMAD, and rack records
+remain auditable but are not active-model inputs.
+
+Typechecks, tests, lint scripts, API/web builds, assumption validation,
+`docker compose config`, and `git diff --check` pass. Live Neo4j seed remains
+environment-dependent when the Docker daemon is unavailable. Calibration,
+telemetry ingestion, physics-grade orbit/thermal behavior, and current
+channel/load topology remain deferred.
+
+---
+
+## Phase 7: Add the Grounded AI Assistant
 
 ### Objective
 
@@ -298,8 +377,8 @@ impact tools while clearly separating facts from simulated effects.
 
 ### Dependencies
 
-Phases 1–3. The assistant should not be treated as a substitute for missing graph
-data or evidence.
+EPS Phase 6 plus Phases 1–4. The assistant should not be treated as a substitute
+for missing graph data or evidence.
 
 ### Gate
 
@@ -314,7 +393,7 @@ claims of certified engineering analysis.
 
 ---
 
-## Phase 6: Add Reviewed Document Ingestion
+## Phase 8: Add Reviewed Document Ingestion
 
 ### Objective
 
@@ -333,7 +412,7 @@ changing the authoritative graph.
 
 ### Dependencies
 
-Stable evidence schemas from Phase 1 and the assistant’s source model from Phase 5.
+Stable evidence schemas from Phase 1 and the assistant’s source model from Phase 7.
 A Python extraction service is optional and should be introduced only when the
 document workload justifies the second runtime.
 
@@ -350,7 +429,7 @@ unreviewed documents.
 
 ---
 
-## Phase 7: Expand Beyond ECLSS
+## Phase 9: Expand Beyond ECLSS
 
 ### Objective
 
@@ -367,7 +446,7 @@ subsystems without copying ECLSS-specific logic.
 
 ### Dependencies
 
-Phases 1–3 and stable graph/UI contracts. Reviewed source workflows from Phase 6
+Phases 1–3 and stable graph/UI contracts. Reviewed source workflows from Phase 8
 are recommended before adding substantial scientific content.
 
 ### Gate
@@ -382,7 +461,7 @@ Complete ISS coverage and generalized user-authored spacecraft modeling.
 
 ---
 
-## Phase 8: Add Operations and Collaboration
+## Phase 10: Add Operations and Collaboration
 
 ### Objective
 
@@ -451,7 +530,7 @@ an unlabeled simulated value, or a change that cannot be traced to its source.
 - When does document extraction justify introducing a Python service?
 - What authentication and authorization model is needed before collaboration work?
 - Should user-authored models share the core graph database or use isolated databases?
-- Which Power and Thermal data sources are sufficiently reviewable for Phase 7?
+- Which Power and Thermal data sources are sufficiently reviewable for Phase 9?
 
 ## Change Log
 

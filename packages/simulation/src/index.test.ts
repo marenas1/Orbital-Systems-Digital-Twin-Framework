@@ -4,6 +4,7 @@ import { SimulationState, SimulationThreshold } from '@orbital/domain';
 import {
   SimulationEngine,
   createSimulationDefinition,
+  defaultEpsSimulationDefinition,
   defaultSimulationDefinition,
   getScenarioDefinitions,
   validateSimulationDefinition,
@@ -118,3 +119,26 @@ assert.throws(() => createSimulationDefinition({
   ...eclssSeedGraph,
   nodes: eclssSeedGraph.nodes.map((node) => node.id === 'telemetry-oxygen-partial-pressure' ? { ...node, properties: { ...node.properties, isSimulated: false } } : node),
 }), /isSimulated/);
+
+const eps = new SimulationEngine(defaultEpsSimulationDefinition);
+assert.equal(eps.definition.systemId, 'system-electrical-power');
+assert.equal(eps.getState().samples.length, 4);
+assert.ok(eps.getState().samples.every((sample) => sample.isSimulated && sample.source === 'simulation' && sample.basis && sample.explanation));
+const epsChannel = eps.activateScenario('scenario-eps-power-channel-unavailable');
+assert.equal(epsChannel.activeScenarioId, 'scenario-eps-power-channel-unavailable');
+assert.ok(epsChannel.alerts.some((alert) => alert.channelId === 'telemetry-eps-channel-current' && alert.severity === 'critical'));
+const epsAdvanced = eps.advance(10);
+assert.ok(epsAdvanced.samples.find((sample) => sample.channelId === 'telemetry-eps-array-output')!.value < 30);
+assert.deepEqual(epsAdvanced, eps.getState());
+const epsReplay = new SimulationEngine(defaultEpsSimulationDefinition);
+epsReplay.activate('scenario-eps-power-channel-unavailable');
+epsReplay.advance(10);
+assert.deepEqual(epsAdvanced, epsReplay.getState());
+eps.reset();
+assert.equal(eps.getState().activeScenarioId, null);
+assert.equal(eps.getState().simulationTimeSeconds, 0);
+assert.deepEqual(eps.getState().alerts, []);
+
+// Keep the focused EPS power-budget engine in the package-level test command
+// while retaining the legacy channel simulation coverage above.
+await import('./power-budget.test.js');

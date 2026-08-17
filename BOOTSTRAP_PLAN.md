@@ -36,7 +36,7 @@ Water Recovery remains explicitly out of scope.
 - `[x]` Add root `dev`, `lint`, `format`, `typecheck`, and `test` scripts.
 - `[x]` Add Docker Compose for Neo4j Community Edition.
 - `[ ]` Install pnpm and run `pnpm install`.
-- `[ ]` Run the root lint, format, typecheck, and test commands successfully.
+- `[x]` Run the root lint, format, typecheck, and test commands successfully.
 
 ### 2. Shared domain contract
 
@@ -83,6 +83,22 @@ Water Recovery remains explicitly out of scope.
 - `[x]` Make hotspot selection open the graph and preselect the matching entity.
 - `[x]` Verify the complete path from hotspot to evidence panel locally.
 - `[ ]` Record a short demo script or screenshot once the path is stable.
+
+### 7. EPS vertical slice and Phase 5 gate
+
+- `[x]` Register current and historical EPS sources with applicability and
+  locator-bearing candidate claims.
+- `[x]` Validate the 27-node/39-edge EPS fixture with approved-claim coverage,
+  truth classes, applicability filters, and no orphan/duplicate IDs.
+- `[x]` Expose EPS through scoped GraphQL, Neo4j seed/reset, deterministic
+  fixture fallback, simulation, bounded impact analysis, and `/eps`/
+  `/station?system=eps`.
+- `[x]` Mark all EPS telemetry values simulated and all EPS station coordinates
+  illustrative; preserve the Atmosphere compatibility route.
+- `[x]` Record the Phase 5 gate, claim audit, smoke checklist, known limits, and
+  Phase 6 generation/power-budget handoff.
+- `[-]` Run live Neo4j seed smoke when a Docker daemon is available (fixture and
+  scoped-reset paths are covered; this sandbox cannot access the daemon socket).
 
 ## Definition of done
 
@@ -146,6 +162,12 @@ Expected smoke checks:
 - Open `http://localhost:7474` and log in with `neo4j` / `password`.
 - Query API health: `curl -s http://localhost:4000/graphql -H 'content-type: application/json' --data '{"query":"{ health }"}'`.
 - Open `http://localhost:5173/graph`, select a node, and confirm its evidence appears.
+- Open `http://localhost:5173/eps`, select a current array and a historical PMAD
+  record through the applicability filter, and confirm source/truth badges and
+  claim IDs remain visible.
+- Open `http://localhost:5173/station?system=eps`, confirm five power landmarks
+  show spatial `illustrative` status, assumptions, applicability, and evidence;
+  use the accessible list if WebGL or the asset is unavailable.
 - Open `http://localhost:5173/station`, orbit/zoom the NASA ISS (B) visual model, use the keyboard-accessible hotspot list, and confirm the OGA link opens `/graph?node=component-oxygen-generation-assembly` with evidence selected. Use the ACS/AR filter and reset view controls.
 - If WebGL or the NASA asset is unavailable, confirm the station route shows a clear fallback while the hotspot list and graph links remain usable.
 - On `/graph`, choose a simulation scenario, click `Activate`, then `Start` and
@@ -167,6 +189,10 @@ Phase 3 impact smoke path:
   `isSimulated: true`.
 - Reset the simulation or select a new root and confirm impact highlights and
   errors clear.
+
+Phase 5 gate detail and the complete browser/Neo4j runbook are maintained in
+[PHASE_5_EPS_GATE.md](PHASE_5_EPS_GATE.md) and
+[references/electrical/phase-5-smoke-checklist.md](references/electrical/phase-5-smoke-checklist.md).
 
 ## Decisions and constraints
 
@@ -212,10 +238,19 @@ Phase 3 impact smoke path:
   official source, attribution, checksum, rendering scale, and scene offset;
   imported-model hotspots and orbit controls remain available.
 
+- 2026-08-14: Completed the EPS Phase 5 gate. The source/claim audit records
+  11 accepted direct claims, explicit inferred/simulated/illustrative records,
+  deferred/rejected candidates, deterministic fallback evidence, and the Phase
+  6 generation/power-budget handoff. EPS station coordinates are explicitly illustrative
+  independently of documented graph facts.
+
 ## Current phase result
 
 `PHASE_GO`: The core bootstrap vertical slice remains implemented and the Phase
 1 Atmosphere System catalog is validated from clean Neo4j through GraphQL to the
 Vite graph/evidence UI. Phase 4 adds a NASA ISS (B) Three.js visual context;
 hotspots remain illustrative spatial mappings and do not claim certified
-component locations.
+component locations. EPS Phase 5 is also `PHASE_GO`; see
+[PHASE_5_EPS_GATE.md](PHASE_5_EPS_GATE.md) for the source/claim audit and Phase
+6 handoff. The power-budget implementation is gated separately in
+[PHASE_6_EPS_POWER_BUDGET_GATE.md](PHASE_6_EPS_POWER_BUDGET_GATE.md).

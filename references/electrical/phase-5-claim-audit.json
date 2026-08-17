@@ -1,0 +1,84 @@
+{
+  "auditVersion": "1.0",
+  "system": "ISS Electrical Power System (EPS)",
+  "reviewDate": "2026-08-14",
+  "decision": "PHASE_GO",
+  "acceptedDocumentedClaimIds": [
+    "eps-current-001",
+    "eps-current-002",
+    "eps-current-003",
+    "eps-current-004",
+    "eps-current-005",
+    "eps-historical-001",
+    "eps-historical-002",
+    "eps-historical-003",
+    "eps-historical-004",
+    "eps-historical-005",
+    "eps-historical-006"
+  ],
+  "inferred": [
+    { "id": "resource-eps-station-load-capacity", "kind": "node", "sourceClaimIds": ["eps-current-004", "eps-historical-001"] },
+    { "id": "requirement-eps-applicability-filter", "kind": "node", "sourceClaimIds": ["eps-current-001", "eps-current-002", "eps-historical-001"] },
+    { "id": "failure-eps-power-channel-unavailable", "kind": "node", "sourceClaimIds": ["eps-historical-005", "eps-current-003"] },
+    { "id": "failure-eps-battery-storage-unavailable", "kind": "node", "sourceClaimIds": ["eps-historical-003", "eps-historical-004"] },
+    { "id": "failure-eps-distribution-unit-unavailable", "kind": "node", "sourceClaimIds": ["eps-historical-002", "eps-historical-005"] },
+    { "id": "edge-eps-saw-generates-channel", "kind": "edge", "sourceClaimIds": ["eps-current-001", "eps-historical-005"] },
+    { "id": "edge-eps-irosa-generates-channel", "kind": "edge", "sourceClaimIds": ["eps-current-003", "eps-historical-005"] },
+    { "id": "edge-eps-rpcm-load", "kind": "edge", "sourceClaimIds": ["eps-historical-001", "eps-current-004"] },
+    { "id": "edge-eps-filter-requirement", "kind": "edge", "sourceClaimIds": ["eps-current-001", "eps-historical-001"] },
+    { "id": "edge-eps-failure-channel", "kind": "edge", "sourceClaimIds": ["eps-historical-005"] },
+    { "id": "edge-eps-failure-battery", "kind": "edge", "sourceClaimIds": ["eps-historical-003", "eps-historical-004"] },
+    { "id": "edge-eps-failure-distribution", "kind": "edge", "sourceClaimIds": ["eps-historical-002", "eps-historical-005"] }
+  ],
+  "simulated": {
+    "nodeCount": 4,
+    "edgeCount": 8,
+    "channelIds": [
+      "telemetry-eps-array-output",
+      "telemetry-eps-channel-current",
+      "telemetry-eps-battery-state-of-charge",
+      "telemetry-eps-bus-voltage"
+    ],
+    "requiredFields": ["source", "isSimulated", "basis", "explanation"]
+  },
+  "illustrativeSpatial": {
+    "landmarkCount": 5,
+    "truthClass": "illustrative",
+    "allHaveEvidence": true,
+    "allHaveApplicability": true,
+    "equipmentLevelClaims": 0
+  },
+  "deferred": [
+    { "id": "defer-eps-live-telemetry", "reason": "No approved public ISS EPS telemetry feed" },
+    { "id": "defer-eps-current-pmad-topology", "reason": "Current primary locator required" },
+    { "id": "defer-eps-equipment-rack-locations", "reason": "No source at equipment spatial granularity" },
+    { "id": "defer-eps-rated-electrical-limits", "reason": "No source-backed certified limits" },
+    { "id": "defer-eps-full-load-inventory", "reason": "Outside bounded first-slice scope" },
+    { "id": "defer-eps-russian-segment", "reason": "Outside first-slice scope" }
+  ],
+  "rejected": [
+    { "id": "reject-eps-live-output-claim", "reason": "Simulation is not live telemetry" },
+    { "id": "reject-eps-rack-proximity-claim", "reason": "Visual proximity is not evidence" },
+    { "id": "reject-eps-certified-network-solver", "reason": "Source parameters do not justify certification" },
+    { "id": "reject-eps-unsourced-load-edge", "reason": "No claim/locator" },
+    { "id": "reject-eps-current-historical-merge", "reason": "Applicability conflict" }
+  ],
+  "publishedCoverage": {
+    "graphNodes": 27,
+    "graphEdges": 39,
+    "nodesWithEvidenceAndLocator": 27,
+    "edgesWithEvidenceAndLocator": 39,
+    "nodesWithApprovedClaim": 27,
+    "edgesWithApprovedClaim": 39,
+    "approvedClaimsReferenced": 11,
+    "unreviewedNodes": 0,
+    "unreviewedEdges": 0,
+    "unreviewedParameters": 0,
+    "unreviewedSpatialMarkers": 0
+  },
+  "limitations": [
+    "Historical PDF locators are named section/abstract locators; page-level extraction is deferred to document ingestion.",
+    "Live Neo4j seed requires a reachable Docker daemon.",
+    "The NASA GLB and EPS coordinates are visual navigation context, not certified geometry."
+  ]
+}

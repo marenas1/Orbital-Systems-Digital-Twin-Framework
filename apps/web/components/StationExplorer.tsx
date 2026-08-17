@@ -2,17 +2,19 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { ACESFilmicToneMapping, AdditiveBlending, Box3, BufferGeometry, EquirectangularReflectionMapping, Float32BufferAttribute, MeshBasicMaterial, Object3D, Points, ShaderMaterial, SRGBColorSpace, Sphere, TextureLoader, Vector3 } from 'three';
 import { OrbitControls as OrbitControlsImpl } from 'three/examples/jsm/controls/OrbitControls.js';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ImpactAnalysis, ImpactAnalysisInput, analyzeImpact, ATMOSPHERE_SYSTEM_ID } from '@orbital/impact';
-import { eclssSeedGraph } from '@orbital/graph-data';
+import { ImpactAnalysis, ImpactAnalysisInput, analyzeImpact, ATMOSPHERE_SYSTEM_ID, EPS_SYSTEM_ID } from '@orbital/impact';
+import { eclssSeedGraph, epsSeedGraph } from '@orbital/graph-data';
 import {
   ACS_SUBSYSTEM_ID,
   AR_SUBSYSTEM_ID,
+  EPS_SUBSYSTEM_IDS,
   StationAssetState,
   entityName,
   entityType,
   filterHotspots,
+  filterPowerLandmarks,
+  currentPowerLandmarkCatalog,
   resolveHotspotByEntity,
   stationHotspotCatalog,
   stationAssetManifest,
@@ -20,16 +22,20 @@ import {
   type StationHotspot,
 } from '@orbital/station-context';
 import { impactHighlight } from '../src/impact-highlight';
+import { configureStationLoader, stationAssetUrl } from '../src/station-asset-loader';
 
 const API_URL = typeof import.meta.env !== 'undefined' && import.meta.env.VITE_API_URL
   ? import.meta.env.VITE_API_URL
   : 'http://localhost:4000/graphql';
-const DRACO_DECODER_PATH = '/assets/draco/';
 const NASA_ENVIRONMENT_MAP_PATH = '/assets/station/jpl-gltf-lighting-env-map-generic.png';
 const HOTSPOT_COLORS = {
   system: '#f59e0b',
   [ACS_SUBSYSTEM_ID]: '#38bdf8',
   [AR_SUBSYSTEM_ID]: '#c084fc',
+  powerSystem: '#f472b6',
+  [EPS_SUBSYSTEM_IDS.generation]: '#34d399',
+  [EPS_SUBSYSTEM_IDS.storage]: '#fb923c',
+  [EPS_SUBSYSTEM_IDS.pmad]: '#f472b6',
 } as const;
 const IMPACT_QUERY = `query StationImpact($input: ImpactAnalysisInput!) {
   impactAnalysis(input: $input) {
@@ -42,13 +48,19 @@ const IMPACT_QUERY = `query StationImpact($input: ImpactAnalysisInput!) {
   }
 }`;
 
-type Filter = 'all' | typeof ACS_SUBSYSTEM_ID | typeof AR_SUBSYSTEM_ID;
+type Filter = 'all' | typeof ACS_SUBSYSTEM_ID | typeof AR_SUBSYSTEM_ID | (typeof EPS_SUBSYSTEM_IDS)[keyof typeof EPS_SUBSYSTEM_IDS];
+
+function markerColor(item: StationHotspot): string {
+  if (item.entityId === ATMOSPHERE_SYSTEM_ID) return HOTSPOT_COLORS.system;
+  if (item.entityId === EPS_SYSTEM_ID) return HOTSPOT_COLORS.powerSystem;
+  return HOTSPOT_COLORS[item.subsystemId as keyof typeof HOTSPOT_COLORS] ?? '#fbbf24';
+}
 
 export function assetBadge(kind: 'approved-asset' | 'project-proxy', state: StationAssetState): string {
   if (state === 'loading') return 'Loading asset…';
   if (state === 'unavailable') return 'Asset unavailable';
   if (state === 'error') return 'Asset error';
-  return kind === 'project-proxy' ? 'Project proxy · illustrative' : 'NASA viewer asset';
+  return kind === 'project-proxy' ? 'Project proxy · illustrative' : 'NASA IGOAL asset';
 }
 
 function HotspotMarkers({ hotspots, selectedId, highlightedIds, onSelect }: { hotspots: ReadonlyArray<StationHotspot>; selectedId: string | null; highlightedIds: Set<string>; onSelect: (hotspot: StationHotspot) => void }) {
@@ -57,7 +69,7 @@ function HotspotMarkers({ hotspots, selectedId, highlightedIds, onSelect }: { ho
       {hotspots.map((item) => {
         const isSelected = item.id === selectedId;
         const isHighlighted = highlightedIds.has(item.entityId);
-        const baseColor = item.entityId === ATMOSPHERE_SYSTEM_ID ? HOTSPOT_COLORS.system : HOTSPOT_COLORS[item.subsystemId as typeof ACS_SUBSYSTEM_ID | typeof AR_SUBSYSTEM_ID] ?? '#fbbf24';
+        const baseColor = markerColor(item);
         const color = isSelected ? '#f8fafc' : isHighlighted ? '#facc15' : baseColor;
         return (
           <mesh key={item.id} position={item.position} onClick={(event) => { event.stopPropagation(); onSelect(item); }}>
@@ -229,11 +241,11 @@ function StationOrbitControls({ resetToken, focusObject }: { resetToken: number;
 type LoadedStationModel = { scene: Object3D & { scale: { setScalar: (value: number) => void }; rotation: { set: (x: number, y: number, z: number) => void }; position: { set: (x: number, y: number, z: number) => void } } };
 
 function useStationModel(manifest: StationAssetManifest): LoadedStationModel {
-  return useLoader(GLTFLoader, `/${manifest.filePath}`, (loader) => {
-    const draco = new DRACOLoader();
-    draco.setDecoderPath(DRACO_DECODER_PATH);
-    loader.setDRACOLoader(draco);
-  }) as LoadedStationModel;
+  // `manifest` remains the source of truth for which asset is rendered. The
+  // active NASA IGOAL manifest uses the shared URL so a background preload is
+  // returned from the same R3F cache rather than fetched a second time.
+  const url = `/${manifest.filePath}` === stationAssetUrl ? stationAssetUrl : `/${manifest.filePath}`;
+  return useLoader(GLTFLoader, url, configureStationLoader) as LoadedStationModel;
 }
 
 function ApprovedStationAsset({ manifest, model }: { manifest: StationAssetManifest; model: LoadedStationModel }) {
@@ -253,12 +265,24 @@ function ApprovedStationAsset({ manifest, model }: { manifest: StationAssetManif
   return <primitive object={model.scene} />;
 }
 
-function ApprovedStationScene({ manifest, hotspots, selectedId, highlightedIds, onSelect, resetToken }: { manifest: StationAssetManifest; hotspots: ReadonlyArray<StationHotspot>; selectedId: string | null; highlightedIds: Set<string>; onSelect: (hotspot: StationHotspot) => void; resetToken: number }) {
+function ApprovedStationScene({ manifest, hotspots, selectedId, highlightedIds, onSelect, resetToken, onLoaded }: { manifest: StationAssetManifest; hotspots: ReadonlyArray<StationHotspot>; selectedId: string | null; highlightedIds: Set<string>; onSelect: (hotspot: StationHotspot) => void; resetToken: number; onLoaded: () => void }) {
   const model = useStationModel(manifest);
+  useEffect(() => { onLoaded(); }, [model, onLoaded]);
   return (
     <SceneFrame hotspots={hotspots} selectedId={selectedId} highlightedIds={highlightedIds} onSelect={onSelect} resetToken={resetToken} focusObject={model.scene}>
       <ApprovedStationAsset manifest={manifest} model={model} />
     </SceneFrame>
+  );
+}
+
+function LoadingMarker({ label }: { label: string }) {
+  return (
+    <div className="absolute inset-0 z-10 grid place-items-center bg-slate-950/75" role="status" aria-live="polite">
+      <div className="flex items-center gap-3 rounded-lg border border-slate-700 bg-slate-900/95 px-4 py-3 text-sm text-slate-200 shadow-xl">
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-600 border-t-cyan-300" aria-hidden="true" />
+        <span>{label}</span>
+      </div>
+    </div>
   );
 }
 
@@ -279,39 +303,59 @@ class SceneErrorCatcher extends React.Component<{ children: React.ReactNode; onE
 }
 
 export default function StationExplorer() {
+  // EPS is the active product surface. Atmosphere remains available only through
+  // its explicit legacy query parameter so it is not shown during EPS work.
+  const requestedSystem = new URLSearchParams(window.location.search).get('system');
+  const isPower = requestedSystem !== 'atmosphere';
+  const systemId = isPower ? EPS_SYSTEM_ID : ATMOSPHERE_SYSTEM_ID;
+  const catalog = isPower ? currentPowerLandmarkCatalog : stationHotspotCatalog;
   const initialEntityId = new URLSearchParams(window.location.search).get('node');
-  const initialHotspot = resolveHotspotByEntity(initialEntityId ?? '') ?? stationHotspotCatalog.find((item) => item.entityId === 'component-oxygen-generation-assembly')!;
+  const initialHotspot = resolveHotspotByEntity(initialEntityId ?? '', catalog) ?? catalog[0];
   const [selectedId, setSelectedId] = useState(initialHotspot.id);
   const [filter, setFilter] = useState<Filter>('all');
   const [assetState, setAssetState] = useState<StationAssetState>('loading');
+  const [modelLoaded, setModelLoaded] = useState(false);
   const [impact, setImpact] = useState<ImpactAnalysis | null>(null);
   const [resetToken, setResetToken] = useState(0);
   const [impactStatus, setImpactStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [impactError, setImpactError] = useState<string | null>(null);
-  const selected = stationHotspotCatalog.find((item) => item.id === selectedId) ?? initialHotspot;
+  const selected = catalog.find((item) => item.id === selectedId) ?? initialHotspot;
 
   useEffect(() => {
     if (stationAssetManifest.kind === 'project-proxy') {
       setAssetState('ready');
+      setModelLoaded(true);
       return;
     }
     let cancelled = false;
-    void fetch(`/${stationAssetManifest.filePath}`, { method: 'HEAD' }).then((response) => {
+    void fetch(stationAssetUrl, { method: 'HEAD' }).then((response) => {
       if (cancelled) return;
       setAssetState(response.ok ? 'ready' : 'unavailable');
     }).catch(() => { if (!cancelled) setAssetState('error'); });
     return () => { cancelled = true; };
   }, []);
 
-  const hotspots = useMemo(() => filter === 'all' ? stationHotspotCatalog : filterHotspots(filter), [filter]);
+  const hotspots = useMemo(() => {
+    if (filter === 'all') return catalog;
+    return isPower ? filterPowerLandmarks(filter, catalog) : filterHotspots(filter, catalog);
+  }, [catalog, filter, isPower]);
   const highlight = useMemo(() => impactHighlight(impact), [impact]);
 
   useEffect(() => {
+    // The active EPS station view is current-source context only.  The
+    // historical channel/battery impact graph remains available through the
+    // archive routes but must not leak into the default station workbench.
+    if (isPower) {
+      setImpact(null);
+      setImpactStatus('idle');
+      setImpactError(null);
+      return;
+    }
     if (!selected?.entityId) return;
     let cancelled = false;
     setImpactStatus('loading');
     setImpactError(null);
-    const input = ImpactAnalysisInput.parse({ systemId: ATMOSPHERE_SYSTEM_ID, rootId: selected.entityId, mode: 'documented-graph', maxDepth: 2, maxPaths: 50 });
+    const input = ImpactAnalysisInput.parse({ systemId, rootId: selected.entityId, mode: 'documented-graph', maxDepth: 2, maxPaths: 50 });
     void fetch(API_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -324,7 +368,7 @@ export default function StationExplorer() {
     }).catch((reason: unknown) => {
       if (cancelled) return;
       try {
-        const fallback = analyzeImpact({ input, snapshot: eclssSeedGraph });
+        const fallback = analyzeImpact({ input, snapshot: isPower ? epsSeedGraph : eclssSeedGraph });
         setImpact(fallback);
         setImpactStatus('ready');
         setImpactError(reason instanceof Error ? `API unavailable; fixture impact shown (${reason.message})` : 'API unavailable; fixture impact shown');
@@ -335,11 +379,11 @@ export default function StationExplorer() {
       }
     });
     return () => { cancelled = true; };
-  }, [selected?.entityId]);
+  }, [isPower, selected?.entityId, systemId]);
 
   const selectHotspot = (item: StationHotspot) => {
     setSelectedId(item.id);
-    window.history.replaceState({}, '', `/station?node=${encodeURIComponent(item.entityId)}`);
+    window.history.replaceState({}, '', `/station?system=${isPower ? 'eps' : 'atmosphere'}&node=${encodeURIComponent(item.entityId)}`);
   };
 
   return (
@@ -347,57 +391,77 @@ export default function StationExplorer() {
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 px-6 py-4">
         <div>
           <p className="text-xs uppercase tracking-[0.25em] text-cyan-300">Station context</p>
-          <h1 className="text-xl font-semibold">Atmosphere System spatial view</h1>
-          <p className="mt-1 text-xs text-slate-400">Illustrative spatial assumptions only; graph evidence remains authoritative.</p>
+          <h1 className="text-xl font-semibold">{isPower ? 'EPS power landmark view' : 'Atmosphere System spatial view'}</h1>
+          <p className="mt-1 text-xs text-slate-400">{isPower ? 'External power landmarks are source-backed or explicitly module-level illustrative anchors; no internal equipment location is claimed.' : 'Illustrative spatial assumptions only; graph evidence remains authoritative.'}</p>
         </div>
         <div className="flex items-center gap-2 text-xs">
           <span className={`rounded-full px-3 py-1 ${assetState === 'ready' ? 'bg-amber-400/15 text-amber-200' : assetState === 'error' ? 'bg-rose-400/15 text-rose-200' : 'bg-slate-700 text-slate-200'}`} role="status">{assetBadge(stationAssetManifest.kind, assetState)}</span>
-          <a className="rounded border border-slate-700 px-3 py-1 text-slate-200 hover:border-cyan-400" href="/graph">Open graph</a>
+          <a className="rounded border border-slate-700 px-3 py-1 text-slate-200 hover:border-cyan-400" href={isPower ? '/eps' : '/graph'}>Open graph</a>
         </div>
       </header>
       <section className="grid gap-4 border-b border-slate-800 bg-slate-900/70 p-4 lg:grid-cols-[1fr_280px]" aria-label="Station context controls">
         <div className="flex flex-wrap items-center gap-2">
           <label className="text-xs text-slate-400" htmlFor="station-subsystem">Subsystem filter</label>
           <select id="station-subsystem" className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs" value={filter} onChange={(event) => setFilter(event.target.value as Filter)}>
-            <option value="all">ACS + AR</option>
-            <option value={ACS_SUBSYSTEM_ID}>Atmosphere Control and Supply</option>
-            <option value={AR_SUBSYSTEM_ID}>Atmosphere Revitalization</option>
+            {isPower ? <>
+              <option value="all">Current EPS landmarks</option>
+              <option value={EPS_SUBSYSTEM_IDS.generation}>Generation</option>
+            </> : <>
+              <option value="all">ACS + AR</option>
+              <option value={ACS_SUBSYSTEM_ID}>Atmosphere Control and Supply</option>
+              <option value={AR_SUBSYSTEM_ID}>Atmosphere Revitalization</option>
+            </>}
           </select>
-          <button className="rounded border border-slate-700 px-3 py-1 text-xs hover:border-cyan-400" onClick={() => { setFilter('all'); setResetToken((value) => value + 1); selectHotspot(stationHotspotCatalog[0]); }}>Reset view</button>
-          <span className="text-xs text-slate-500">{hotspots.length} reviewed hotspots</span>
+          <button className="rounded border border-slate-700 px-3 py-1 text-xs hover:border-cyan-400" onClick={() => { setFilter('all'); setResetToken((value) => value + 1); selectHotspot(catalog[0]); }}>Reset view</button>
+          <span className="text-xs text-slate-500">{hotspots.length} reviewed {isPower ? 'power landmarks' : 'hotspots'}</span>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-3 text-xs text-slate-400">
           <span className="text-slate-500">Marker key</span>
-          <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: HOTSPOT_COLORS[ACS_SUBSYSTEM_ID] }} />ACS</span>
-          <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: HOTSPOT_COLORS[AR_SUBSYSTEM_ID] }} />AR</span>
-          <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: HOTSPOT_COLORS.system }} />system</span>
-          <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: '#facc15' }} />impact</span>
-          <span>{impactStatus === 'loading' ? 'Loading documented impact…' : impactStatus === 'ready' ? `${impact?.paths.length ?? 0} documented paths highlighted` : 'Impact highlights unavailable'}</span>
+          {isPower ? <>
+            <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: HOTSPOT_COLORS[EPS_SUBSYSTEM_IDS.generation] }} />EPS generation</span>
+          </> : <>
+            <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: HOTSPOT_COLORS[ACS_SUBSYSTEM_ID] }} />ACS</span>
+            <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: HOTSPOT_COLORS[AR_SUBSYSTEM_ID] }} />AR</span>
+            <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: HOTSPOT_COLORS.system }} />system</span>
+          </>}
+          {!isPower && <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: '#facc15' }} />impact</span>}
+          {!isPower && <span>{impactStatus === 'loading' ? 'Loading documented impact…' : impactStatus === 'ready' ? `${impact?.paths.length ?? 0} documented paths highlighted` : 'Impact highlights unavailable'}</span>}
         </div>
       </section>
       {impactError && <p className="border-b border-amber-500/30 bg-amber-400/10 px-6 py-2 text-xs text-amber-100">{impactError}</p>}
       <div className="grid min-h-[calc(100vh-190px)] lg:grid-cols-[1fr_340px]">
         <section className="relative min-h-[560px] bg-slate-950" aria-label="Three dimensional station context">
-          {assetState === 'loading' && <div className="absolute inset-0 z-10 grid place-items-center bg-slate-950/80 text-sm text-slate-300">Loading station context…</div>}
+          {assetState === 'loading' && <LoadingMarker label="Checking station asset…" />}
           {assetState === 'unavailable' && <div className="absolute inset-0 z-10 grid place-items-center p-8 text-center text-sm text-amber-200">The approved station asset is unavailable. Graph and accessible hotspot controls remain available.</div>}
           {assetState === 'error' && <div className="absolute inset-0 z-10 grid place-items-center p-8 text-center text-sm text-rose-200">The station asset could not be loaded. Return to the graph or use the hotspot list.</div>}
-          {assetState === 'ready' && <SceneErrorBoundary onError={() => setAssetState('error')}><Canvas shadows camera={{ position: [0, 0, 15], fov: 45 }} dpr={[1, 1.5]} onCreated={({ gl }) => { gl.toneMapping = ACESFilmicToneMapping; gl.toneMappingExposure = 1; gl.outputColorSpace = SRGBColorSpace; }} fallback={<div className="p-8 text-rose-200">WebGL is unavailable; use the hotspot list.</div>}><Suspense fallback={null}>{stationAssetManifest.kind === 'approved-asset' ? <ApprovedStationScene manifest={stationAssetManifest} hotspots={hotspots} selectedId={selectedId} highlightedIds={highlight.nodeIds} onSelect={selectHotspot} resetToken={resetToken} /> : <ProxyStation hotspots={hotspots} selectedId={selectedId} highlightedIds={highlight.nodeIds} onSelect={selectHotspot} resetToken={resetToken} />}</Suspense></Canvas></SceneErrorBoundary>}
-          <p className="pointer-events-none absolute bottom-3 left-4 rounded bg-white/75 px-2 py-1 text-[10px] uppercase tracking-wider text-slate-600">NASA Solar System viewer asset · spatial hotspots are illustrative</p>
+          {assetState === 'ready' && <SceneErrorBoundary onError={() => setAssetState('error')}><Canvas shadows camera={{ position: [0, 0, 15], fov: 45 }} dpr={[1, 1.5]} onCreated={({ gl }) => { gl.toneMapping = ACESFilmicToneMapping; gl.toneMappingExposure = 1; gl.outputColorSpace = SRGBColorSpace; }} fallback={<div className="p-8 text-rose-200">WebGL is unavailable; use the hotspot list.</div>}><Suspense fallback={null}>{stationAssetManifest.kind === 'approved-asset' ? <ApprovedStationScene manifest={stationAssetManifest} hotspots={hotspots} selectedId={selectedId} highlightedIds={highlight.nodeIds} onSelect={selectHotspot} resetToken={resetToken} onLoaded={() => setModelLoaded(true)} /> : <ProxyStation hotspots={hotspots} selectedId={selectedId} highlightedIds={highlight.nodeIds} onSelect={selectHotspot} resetToken={resetToken} />}</Suspense></Canvas></SceneErrorBoundary>}
+          {assetState === 'ready' && stationAssetManifest.kind === 'approved-asset' && !modelLoaded && <LoadingMarker label="Loading NASA IGOAL model…" />}
+          <p className="pointer-events-none absolute bottom-3 left-4 rounded bg-white/75 px-2 py-1 text-[10px] uppercase tracking-wider text-slate-600">NASA IGOAL model · spatial hotspots are illustrative</p>
         </section>
         <aside className="border-l border-slate-800 bg-slate-900/90 p-5" aria-label="Accessible station hotspots">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">Atmosphere hotspots</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">{isPower ? 'EPS power landmarks' : 'Atmosphere hotspots'}</h2>
           <p className="mt-1 text-xs text-slate-500">Select a hotspot to inspect its graph evidence.</p>
           <ul className="mt-4 space-y-2" aria-label="Hotspot list">
-            {hotspots.map((item) => <li key={item.id}><button className={`w-full rounded border px-3 py-2 text-left text-sm ${item.id === selectedId ? 'border-cyan-400 bg-cyan-400/10 text-cyan-100' : highlight.nodeIds.has(item.entityId) ? 'border-violet-400/70 bg-violet-400/10 text-violet-100' : 'border-slate-700 text-slate-200 hover:border-cyan-500'}`} aria-pressed={item.id === selectedId} onClick={() => selectHotspot(item)}><span className="block font-medium"><i className="mr-2 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: item.entityId === ATMOSPHERE_SYSTEM_ID ? HOTSPOT_COLORS.system : item.subsystemId === ACS_SUBSYSTEM_ID ? HOTSPOT_COLORS[ACS_SUBSYSTEM_ID] : HOTSPOT_COLORS[AR_SUBSYSTEM_ID] }} />{item.label}</span><span className="mt-1 block text-[10px] uppercase tracking-wider text-slate-500">{item.subsystemId === ACS_SUBSYSTEM_ID ? 'ACS' : 'AR'}{highlight.nodeIds.has(item.entityId) ? ' · impact path' : ''}</span></button></li>)}
+            {hotspots.map((item) => <li key={item.id}><button className={`w-full rounded border px-3 py-2 text-left text-sm ${item.id === selectedId ? 'border-cyan-400 bg-cyan-400/10 text-cyan-100' : highlight.nodeIds.has(item.entityId) ? 'border-violet-400/70 bg-violet-400/10 text-violet-100' : 'border-slate-700 text-slate-200 hover:border-cyan-500'}`} aria-pressed={item.id === selectedId} onClick={() => selectHotspot(item)}><span className="block font-medium"><i className="mr-2 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: markerColor(item) }} />{item.label}</span><span className="mt-1 block text-[10px] uppercase tracking-wider text-slate-500">{isPower ? (item.subsystemId === EPS_SUBSYSTEM_IDS.generation ? 'EPS generation' : item.subsystemId === EPS_SUBSYSTEM_IDS.storage ? 'EPS storage' : 'EPS PMAD') : item.subsystemId === ACS_SUBSYSTEM_ID ? 'ACS' : 'AR'}{highlight.nodeIds.has(item.entityId) ? ' · impact path' : ''}</span></button></li>)}
           </ul>
           <div className="mt-5 border-t border-slate-800 pt-4">
             <p className="text-lg font-medium">{selected.label}</p>
             <p className="mt-1 text-xs uppercase text-cyan-300">{entityType(selected.entityId) ?? 'Entity'} · {entityName(selected.entityId)}</p>
+            <p className="mt-2 text-[10px] uppercase tracking-wider text-slate-500">{selected.spatialScope.replace(/-/g, ' ')}{selected.applicability ? ` · ${selected.applicability}` : ''}{selected.truthClass ? ` · spatial ${selected.truthClass}` : ''}</p>
+            {isPower && selected.applicability && selected.applicability !== 'current' && <p className="mt-2 rounded border border-amber-500/30 bg-amber-400/10 p-2 text-[11px] text-amber-100">{selected.applicability === 'historical' ? 'Historical source context.' : 'Configuration-limited context.'} This landmark is not a current equipment-location claim.</p>}
             <p className="mt-3 text-xs leading-relaxed text-slate-400">{selected.rationale}</p>
             <p className="mt-3 text-xs font-medium text-slate-300">Assumptions</p>
             <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-slate-500">{selected.assumptions.map((assumption) => <li key={assumption}>{assumption}</li>)}</ul>
-            <div className="mt-4 flex flex-wrap gap-2"><a className="rounded bg-cyan-400 px-3 py-2 text-xs font-medium text-slate-950" href={`/graph?node=${encodeURIComponent(selected.entityId)}`}>Open graph entity</a><span className="rounded border border-slate-700 px-3 py-2 text-[10px] uppercase tracking-wider text-amber-200">{assetBadge(stationAssetManifest.kind, assetState)}</span></div>
-            <p className="mt-4 text-[10px] text-slate-500">Evidence IDs: {selected.evidenceIds.join(', ')}</p>
+            <div className="mt-4 flex flex-wrap gap-2"><a className="rounded bg-cyan-400 px-3 py-2 text-xs font-medium text-slate-950" href={`${isPower ? '/eps' : '/graph'}?node=${encodeURIComponent(selected.entityId)}`}>Open graph entity</a><span className="rounded border border-slate-700 px-3 py-2 text-[10px] uppercase tracking-wider text-amber-200">{assetBadge(stationAssetManifest.kind, assetState)}</span></div>
+            <div className="mt-4 border-t border-slate-800 pt-3">
+              <p className="text-[10px] uppercase tracking-wider text-slate-500">Current source evidence</p>
+              <ul className="mt-2 space-y-1 text-[10px] text-slate-400">
+                {selected.evidenceIds.map((evidenceId) => {
+                  const evidence = (isPower ? epsSeedGraph : eclssSeedGraph).nodes.find((node) => node.id === selected.entityId)?.evidence.find((record) => record.id === evidenceId);
+                  return <li key={evidenceId}>{evidence?.uri ? <a className="text-cyan-300 underline decoration-cyan-500/40 underline-offset-2 hover:text-cyan-100" href={evidence.uri} target="_blank" rel="noreferrer">{evidence.title} ↗</a> : evidenceId}</li>;
+                })}
+              </ul>
+            </div>
           </div>
         </aside>
       </div>
